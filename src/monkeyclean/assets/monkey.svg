@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
+  <title>Monkey Clean • Bubble bath</title>
+  <desc>Original vector mascot for Monkey Clean by MONKEY1117</desc>
+  <defs>
+    <linearGradient id="fur" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#c78149"/><stop offset="1" stop-color="#915029"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#ffe2ae"/><stop offset="1" stop-color="#ffbf80"/>
+    </linearGradient>
+    <linearGradient id="porcelain" x1="0%" y1="0%" x2="22%" y2="100%">
+      <stop offset="0" stop-color="#fff"/><stop offset=".68" stop-color="#ebfaff"/>
+      <stop offset="1" stop-color="#a8ddff"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="0%" y1="0%" x2="72%" y2="100%">
+      <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#7ddafa"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g id="bubbles" fill="url(#bubble)" stroke="#4ba5ed" stroke-width="4">
+      <circle cx="208" cy="43" r="17"/>
+      <circle cx="235" cy="67" r="7.5"/>
+      <circle cx="39" cy="60" r="11.5"/>
+      <path d="M199 42Q200 36 206 35M34 59L37 56" stroke="#fff" fill="none"/>
+    </g>
+    <g id="ears">
+      <g fill="url(#fur)" stroke="#633721" stroke-width="7.5">
+        <circle cx="46" cy="122" r="35"/>
+        <circle cx="210" cy="122" r="35"/>
+      </g>
+      <g fill="#ffb27c">
+        <circle cx="46" cy="122" r="19"/>
+        <circle cx="210" cy="122" r="19"/>
+      </g>
+    </g>
+    <g id="head">
+      <path fill="url(#fur)" stroke="#633721" stroke-width="8"
+        d="M44 118C44 70 80 39 128 39S212 70 212 118C212 160 174 181 128 181S44 160 44 118Z"/>
+      <path fill="url(#face)"
+        d="M128 87C100 60 62 82 62 118C62 153 96 166 128 166S194 153 194 118C194 82 156 60 128 87Z"/>
+      <g fill="#ff8d73">
+        <ellipse cx="83" cy="130" rx="12" ry="7"/>
+        <ellipse cx="173" cy="130" rx="12" ry="7"/>
+      </g>
+      <g fill="none" stroke="#48261a">
+        <path d="M82 111Q93 97 104 111M152 111Q163 97 174 111" stroke-width="8.5"/>
+        <path d="M115 137Q128 150 141 137" stroke-width="6"/>
+      </g>
+      <path d="M119 122C119 116 137 116 137 122Q136 129 128 129T119 122" fill="#532915"/>
+    </g>
+    <g id="shampoo">
+      <path fill="#c5efff" stroke="#338cdf" stroke-width="5"
+        d="M86 60C65 65 61 33 84 32C86 2 128 -2 135 26C152 19 166 31 162 49C158 65 138 68 129 59C122 72 96 74 86 60Z"/>
+      <path fill="#fff"
+        d="M82 53C69 50 72 32 88 36C87 7 127 4 132 32C146 24 160 32 157 44C153 55 138 59 129 49C119 63 95 63 88 50Z"/>
+    </g>
+    <g id="tub">
+      <g fill="#3f93dd" stroke="#285ca6" stroke-width="6">
+        <rect x="65" y="223" width="29" height="20" rx="9"/>
+        <rect x="162" y="223" width="29" height="20" rx="9"/>
+      </g>
+      <path fill="url(#porcelain)" stroke="#2867b6" stroke-width="7.5"
+        d="M26 171H230Q225 232 182 232H74Q31 232 26 171Z"/>
+      <path d="M32 176H225L222 192H35Z" fill="#8ecbf6"/>
+      <rect x="13" y="156" width="230" height="27" rx="13.5" fill="#fff" stroke="#2867b6" stroke-width="7"/>
+      <path fill="#54bafa" d="M129 194Q130 203 140 205Q130 206 129 216Q127 206 117 205Q127 203 129 194Z"/>
+    </g>
+    <g id="paws" fill="url(#face)" stroke="#723f27" stroke-width="6.5">
+      <path d="M52 166C47 136 93 134 93 165C93 181 81 182 75 177C68 184 54 181 52 166Z"/>
+      <path d="M204 166C209 136 163 134 163 165C163 181 175 182 181 177C188 184 202 181 204 166Z"/>
+      <path d="M75 177L74 167M181 177L182 167" stroke-width="5"/>
+    </g>
+  </g>
+</svg>

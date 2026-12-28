@@ -1,0 +1,1 @@
+"""Monkey Clean regression tests."""

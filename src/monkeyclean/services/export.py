@@ -1,0 +1,125 @@
+"""Full-resolution PNG and ZIP export with exclusive, atomic publication."""
+
+import os
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass, field
+from itertools import count
+from pathlib import Path
+from tempfile import mkstemp
+from threading import Event
+from zipfile import ZipFile
+
+from monkeyclean.core.settings import Settings
+from monkeyclean.image_io.pixels import load_image, to_pillow
+from monkeyclean.services.paths import native_path
+from monkeyclean.services.processing import process
+
+
+@dataclass(slots=True)
+class ExportResult:
+    folder: Path
+    files: list[Path] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+    count: int = 0
+    cancelled: bool = False
+
+
+def _names(stem: str, extension: str) -> Iterator[str]:
+    # Leave room for a suffix and collision counter within NTFS's component limit.
+    stem = (
+        stem.encode("utf-16-le")[:440].decode("utf-16-le", errors="ignore")
+        if os.name == "nt"
+        else stem.encode()[:220].decode(errors="ignore")
+    )
+    for n in count(1):
+        suffix = f"_{n}" if n > 1 else ""
+        yield f"{stem}_transparent{suffix}{extension}"
+
+
+@contextmanager
+def _temporary(folder: Path) -> Iterator[Path]:
+    handle, raw = mkstemp(dir=folder, prefix=".monkeyclean-", suffix=".part")
+    os.close(handle)
+    path = Path(raw)
+    try:
+        yield path
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def _publish(temp: Path, stem: str, extension: str) -> Path:
+    """Commit without a check-then-overwrite race, even between app instances."""
+    for name in _names(stem, extension):
+        final = native_path(temp.with_name(name))
+        try:
+            if os.name == "nt":
+                temp.rename(final)  # Windows never replaces an existing destination.
+            else:
+                os.link(temp, final)
+        except FileExistsError:
+            continue
+        return final
+    raise RuntimeError("无法分配文件名")
+
+
+def _write_png(source: Path, settings: Settings, dest: Path, cancel: Event) -> None:
+    original = load_image(native_path(source))
+    if cancel.is_set():
+        return
+    result = process(original, settings)
+    del original
+    if not cancel.is_set():
+        to_pillow(result).save(dest, format="PNG", compress_level=3)
+
+
+def export_batch(
+    items: Sequence[tuple[Path, Settings]],
+    target: Path,
+    zipped: bool = False,
+    *,
+    cancel: Event | None = None,
+    progress: Callable[[int, int], None] | None = None,
+) -> ExportResult:
+    """Export snapshots serially. Cancellation retains committed PNGs, discards unfinished ZIP."""
+    stop = cancel or Event()
+    result = ExportResult(target)
+    entries: set[str] = set()
+    try:
+        target = native_path(target, reserve=48)
+        target.mkdir(parents=True, exist_ok=True)
+        with _temporary(target) if zipped else nullcontext() as archive:
+            with ZipFile(archive, "w") if archive else nullcontext() as bundle:
+                for i, (source, settings) in enumerate(items, 1):
+                    if stop.is_set():
+                        break
+                    with _temporary(target) as temp:
+                        try:
+                            _write_png(source, settings, temp, stop)
+                            if stop.is_set():
+                                break
+                            if bundle is None:
+                                result.files.append(_publish(temp, source.stem, ".png"))
+                                result.count += 1
+                        except Exception as exc:
+                            # A bad input or PNG must not abort other images.
+                            result.errors.append(f"{source.name} · {exc}")
+                        else:
+                            if bundle is not None:
+                                name = next(
+                                    n
+                                    for n in _names(source.stem, ".png")
+                                    if n.casefold() not in entries
+                                )
+                                # Archive write errors invalidate the entire unpublished ZIP.
+                                bundle.write(temp, name)
+                                entries.add(name.casefold())
+                    if progress is not None:
+                        progress(i, len(items))
+            if archive and entries and not stop.is_set():
+                result.files.append(_publish(archive, "MonkeyClean", ".zip"))
+                result.count = len(entries)
+    except Exception as exc:
+        result.errors.append(f"导出目录 {target} · {exc}")
+    result.cancelled = stop.is_set()
+    return result
