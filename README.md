@@ -12,7 +12,7 @@
 [![License](https://img.shields.io/github/license/MONKEY1117/MonkeyClean?color=26856a)](LICENSE)
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-2476ca)
 [![Python](https://img.shields.io/badge/Python-3.12-365674)](pyproject.toml)
-[![Downloads](https://img.shields.io/github/downloads/MONKEY1117/MonkeyClean/total?color=158477)](https://github.com/MONKEY1117/MonkeyClean/releases)
+[![Downloads](https://img.shields.io/github/downloads/MONKEY1117/MonkeyClean/total?color=158477&label=Downloads)](https://github.com/MONKEY1117/MonkeyClean/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/MONKEY1117/MonkeyClean?color=b07523)](https://github.com/MONKEY1117/MonkeyClean/stargazers)
 
 **[下载最新版](https://github.com/MONKEY1117/MonkeyClean/releases/latest)　 · 　[使用说明](docs/guide.md)　 · 　[反馈问题](https://github.com/MONKEY1117/MonkeyClean/issues/new/choose)**
