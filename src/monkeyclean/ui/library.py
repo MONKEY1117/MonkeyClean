@@ -4,6 +4,7 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import QListWidget, QListWidgetItem, QSizePolicy, QVBoxLayout, QWidget
 
+from monkeyclean.core.paper import PaperSettings
 from monkeyclean.core.settings import Settings
 
 from .style import box, button, glyph, label
@@ -15,6 +16,7 @@ class Entry(QWidget):
         self.path = path
         self.size_px = (width, height)
         self.settings = Settings()
+        self.paper_settings = PaperSettings()
         self.view = None
         self.mode = "result"
         self.item = QListWidgetItem()

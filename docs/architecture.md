@@ -21,7 +21,8 @@
 3. image_io 将 RGB 转为连续 BGR uint8 数组，透明图转为 BGRA。服务层分离原有 Alpha，完全透明像素用白色填入估算用副本。后处理结束后两份 Alpha 归一化相乘并舍入，防止隐藏像素重新显现。
 4. 以[基准实现](../src/monkeyclean/core/baseline.py)验证自适应模式，另有全局阈值、强阴影和浅色笔迹模式。默认保留原色，重置使用同一份默认参数定义。新增效果与基准分开测试。
 5. 预览共用缩放和平移变换，支持对比、滚轮、拖动、适窗和 1∶1。棋盘格、白色和深色只在显示时合成。转成 Qt 图像时明确通道顺序和行跨度，复制或保留底层数组直到绘制结束。
-6. 导出按参数快照从方向校正后的原尺寸数据重算，转换为 RGBA 后保存透明 PNG。批量逐项处理，ZIP 内使用唯一条目名。默认追加 _transparent 和冲突序号，拒绝写入源文件。先写同目录临时文件，在 Windows 上以目标存在即失败的方式重命名，失败或取消时清理临时文件。汇总每项结果。
+6. 工作区使用两种不可变参数快照，独立存放在每个 Entry。透明化使用 Settings 和原有四种 Mode。纸张净化使用 PaperSettings，按 [纸张净化算法](paper.md) 从原始灰度、BGR 或 BGRA 生成三通道 BGR。带 Alpha 的输入先按不透明度与白色合成，避免隐藏的颜色透出。
+7. 导出时固定参数快照与格式，逐张读取方向校正后的原尺寸数据。背景透明化写 RGBA PNG，追加 `_transparent`。纸张净化写 RGB PNG 或 JPG（质量 96，4:4:4），追加 `_cleaned`。文件和 ZIP 条目重名时追加序号。Windows 上同目录临时文件通过排他重命名发布，取消时保留已完成文件、丢弃未完成的 ZIP。单图失败继续并在结束时汇总。压缩包写入失败会丢弃整个未完成归档。
 
 ## 并发和资源
 
@@ -29,7 +30,21 @@ Qt 主线程只更新界面。使用 ThreadPoolExecutor 工作任务执行解码
 
 每项保留一份小缩略图，预览只缓存当前图片。限制并发原图数量，批处理在文件之间检查取消标志。退出时停止派发，等待活动写入安全结束。错误信息指向具体操作，默认不持久化图片、路径或日志。
 
-## 计算接口
+### 双模式预览
+
+PreviewCache 保存一个只读原图和一份当前模式快照。键包含路径、修改和创建时间、文件大小及文件标识。切换模式可复用已解码图，按快照类型重建估算。修改净化滑块只重算掩码、浓度及颜色。Jobs 的 60 ms 单次计时器合并输入，最多一个运行中的预览和一个待处理请求。切换图片或模式时立即清空旧结果，工作线程返回时检查 revision，窗口还要检查 token。导出和导入与预览分开调度，活动任务退出后才销毁 Qt 对象。
+
+```python
+from monkeyclean.core.paper import PaperSettings, clean_paper, prepare_paper
+from monkeyclean.image_io.pixels import load_image, to_pillow
+
+photo = load_image("artifacts/paper/photo.jpg")
+rgb = to_pillow(clean_paper(photo))
+snapshot = prepare_paper(photo)
+gray = snapshot.render(PaperSettings(keep_color=False))
+```
+
+## 背景透明化计算接口
 
 ```python
 from dataclasses import replace

@@ -19,23 +19,40 @@
 
 </div>
 
-Monkey Clean is a free, open-source Windows app that turns notes, signatures, sketches and circuit diagrams into transparent PNGs. It uses traditional computer vision to remove paper color, shadows and uneven lighting while preserving ink color and fine lines.
+Monkey Clean is a free, open-source Windows app for turning a paper photo into a transparent illustration or a clean white page. Processing stays on your computer. No account, connection or upload is required. The interface is in Simplified Chinese.
 
-No account, network connection or upload is required. Your images stay on your computer. The current interface is in Simplified Chinese.
+| Workspace | Best for | Output |
+| --- | --- | --- |
+| **Background removal** · 背景透明化 | Diagrams, signatures and handwritten formulas | Transparent PNG |
+| **Paper cleanup** · 纸张净化 · new in 1.1 | Lab forms, worksheets, tables and notes | White RGB PNG or high-quality JPEG |
 
-![Slide the divider to compare paper and transparent output](docs/screenshots/workspace.png)
+![Comparing a synthetic lab sheet with its cleaned result](docs/screenshots/paper.png)
 
 ## Quick start
 
-**Download the [Windows x64 portable ZIP](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.0.0/MonkeyClean-v1.0.0-Windows-x64-Portable.zip)**, extract the whole folder and open `MonkeyClean.exe`. Keep the adjacent `_internal` directory. No Python installation is required.
+**Version 1.1.0 is available for local review only.** The [published version](https://github.com/MONKEY1117/MonkeyClean/releases/latest) is 1.0.0 and includes background removal only.
 
-Choose the [MSI installer](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.0.0/MonkeyClean-v1.0.0-Windows-x64-Setup.msi) for a Start menu entry or the [standalone EXE](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.0.0/MonkeyClean-v1.0.0-Windows-x64.exe) for a single file. The standalone build extracts itself at startup and may take longer to open.
+Extract the entire `Windows-x64-Portable.zip` archive and open `MonkeyClean.exe`. Keep the adjacent `_internal` directory. Choose `Setup.msi` for a Start menu entry or `Windows-x64.exe` for a standalone file that unpacks on startup. No Python installation is required.
 
 Use Windows 10 or 11 x64. The builds are unsigned. Download from [Releases](https://github.com/MONKEY1117/MonkeyClean/releases/latest) and compare the SHA-256 checksums. If MSVCP or VCRUNTIME is missing, install the [Microsoft x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
 1. **Import** files or folders by dragging them into the workspace, or paste with `Ctrl+V`. PNG, JPEG, WebP and BMP are supported.
-2. **Adjust** the default Adaptive result. Choose 对比 and drag the divider to compare. Hold Space for the original. Reduce filtering or increase ink density if faint strokes disappear.
-3. **Export** a full-resolution transparent PNG with `Ctrl+S`. Use `Ctrl+Shift+S` for a folder of PNGs or a ZIP. Existing filenames receive a numbered suffix.
+2. **Select a workspace** at the top. Choose 对比 and drag the divider to compare. Hold Space to see the original. The selected file and both sets of adjustments survive a workspace switch.
+3. **Export** at full resolution with `Ctrl+S` or use `Ctrl+Shift+S` for a folder or ZIP. Existing filenames receive a numbered suffix.
+
+## Clean a page for reuse
+
+Select 纸张净化 and export with the defaults. Local illumination correction compensates for color casts and shadows while protecting fine rules and colored artwork. The white background is written to `name_cleaned.png`. Choose JPG for a smaller file.
+
+![Simulated phone photo and paper cleanup with default settings](docs/screenshots/paper-comparison.png)
+
+For weak ruling, increase 细线保护 (fine-line protection) or reduce 净化强度 (cleanup strength). 文字浓度 adjusts ink density. Pages retain their original layout, including any visible desk edges. The app applies EXIF orientation without cropping, correcting perspective or reconstructing text.
+
+## Remove a background
+
+Start with Adaptive for the same default result as 1.0. White, black and checkerboard backgrounds affect the preview only. The exported `name_transparent.png` keeps its alpha channel.
+
+![Slide the divider to compare paper and transparent output](docs/screenshots/workspace.png)
 
 ## From paper to any background
 

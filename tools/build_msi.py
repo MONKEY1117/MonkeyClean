@@ -19,8 +19,11 @@ def create(source: Path, destination: Path, version: str) -> None:
         raise ValueError("Expected an x64 portable build")
     if destination.exists():
         raise FileExistsError(destination)
+    label = f"Monkey Clean {version}"
+    # Separate names, key paths and component ownership allow side-by-side installs.
+    short = "MC" + uuid.uuid5(NAMESPACE, version).hex[:6].upper()
     db = msilib.init_database(
-        str(destination), schema, "Monkey Clean", guid("Product:" + version), version, "MONKEY1117"
+        str(destination), schema, label, guid("Product:" + version), version, "MONKEY1117"
     )
     # 2 = compressed CAB. 8 = no elevated permissions required.
     summary = db.GetSummaryInformation(2)
@@ -32,7 +35,7 @@ def create(source: Path, destination: Path, version: str) -> None:
         db,
         "Property",
         [
-            ("UpgradeCode", guid("Upgrade")),
+            ("UpgradeCode", guid("Upgrade:" + version)),
             ("ARPPRODUCTICON", "MonkeyClean.ico"),
             ("INSTALLLEVEL", "1"),
         ],
@@ -46,7 +49,7 @@ def create(source: Path, destination: Path, version: str) -> None:
             ("TARGETDIR", None, "SourceDir"),
             ("LocalAppDataFolder", "TARGETDIR", "."),
             ("ProgramMenuFolder", "TARGETDIR", "."),
-            ("INSTALLDIR", "LocalAppDataFolder", "MONKEY~1|MonkeyClean"),
+            ("INSTALLDIR", "LocalAppDataFolder", f"{short}|MonkeyClean-{version}"),
         ],
     )
     msilib.Feature(db, "Application", "Monkey Clean", "Monkey Clean", 1, directory="INSTALLDIR")
@@ -65,7 +68,7 @@ def create(source: Path, destination: Path, version: str) -> None:
             [
                 (
                     component,
-                    guid(folder.relative_to(source).as_posix()),
+                    guid(f"{version}/{folder.relative_to(source).as_posix()}"),
                     identifier,
                     260,
                     None,
@@ -80,7 +83,7 @@ def create(source: Path, destination: Path, version: str) -> None:
                 (
                     registry,
                     1,
-                    r"Software\MONKEY1117\MonkeyClean\Components",
+                    rf"Software\MONKEY1117\MonkeyClean\{version}\Components",
                     component,
                     version,
                     component,
@@ -117,11 +120,11 @@ def create(source: Path, destination: Path, version: str) -> None:
                         (
                             "MonkeyCleanStart",
                             "ProgramMenuFolder",
-                            "MONKEY~1|Monkey Clean",
+                            f"{short}|{label}",
                             component,
                             f"[#{file_id}]",
                             None,
-                            "Monkey Clean",
+                            label,
                             None,
                             "MonkeyClean.ico",
                             0,

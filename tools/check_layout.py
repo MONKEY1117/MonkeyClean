@@ -1,6 +1,8 @@
 """Render only synthetic artwork in the native Qt backend, including DPI checks."""
 
+import argparse
 from pathlib import Path
+from shutil import copyfile
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
@@ -11,6 +13,9 @@ from monkeyclean.ui.main_window import MainWindow
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--docs-only", action="store_true")
+    args = parser.parse_args()
     app = QApplication([])
     app.setStyle("Fusion")
     target = Path("artifacts/layout")
@@ -49,17 +54,18 @@ def main() -> None:
                 shot = shot.scaledToWidth(win.width(), Qt.TransformationMode.SmoothTransformation)
             output = docs / f"{name}.png" if public else target / f"{scale}-{name}.png"
             assert shot.save(str(output))
-            for widget in (win.batch, win.export, win.adjust.apply, win.open):
+            panel = win.inspector.currentWidget()
+            for widget in (win.batch, win.export, panel.apply, win.open, *win.work_modes.buttons()):
                 assert win.rect().contains(widget.mapTo(win, widget.rect().bottomRight()))
                 assert widget.width() >= widget.fontMetrics().horizontalAdvance(widget.text())
-            assert win.adjust.scroll.horizontalScrollBar().maximum() == 0
+            assert panel.scroll.horizontalScrollBar().maximum() == 0
             assert (
                 win.library.mapTo(win, QPoint()).x() + win.library.width()
                 <= win.canvas.mapTo(win, QPoint()).x()
             )
             assert (
                 win.canvas.mapTo(win, QPoint()).x() + win.canvas.width()
-                <= win.adjust.mapTo(win, QPoint()).x()
+                <= panel.mapTo(win, QPoint()).x()
             )
             print(name, win.width(), win.height(), win.canvas.width(), win.canvas.height())
 
@@ -102,6 +108,24 @@ def main() -> None:
                 settle()
                 assert monotonic() - start < 20
             assert win.last_export.count == 3
+            page = Path(temp) / "04 实验报告.jpg"
+            copyfile("artifacts/paper/photo.jpg", page)
+            win.add_paths([page])
+            ready()
+            win.library.items.setCurrentRow(3)
+            win.work_modes.button(1).click()
+            win.tabs.button(2).click()
+            ready()
+            assert win.paper_mode and win.current.path == page
+            grab("paper", True)
+            win.tabs.button(1).click()
+            win.apply_theme(True, "checker")
+            grab("paper-dark", True)
+            if args.docs_only:
+                return
+            win.apply_theme(False, "checker")
+            win.set_paper(False)
+            ready()
             for width, height in ((1366, 768), (1920, 1080), (2560, 1440)):
                 win.resize(round(width / scale), round(height / scale))
                 grab(f"{width}x{height}")

@@ -1,4 +1,4 @@
-# Third-party notices · Monkey Clean 1.0.0
+# Third-party notices · Monkey Clean 1.1.0
 
 The MIT license applies to Monkey Clean's original code and artwork only. Third-party components retain their own copyrights, licenses and exceptions. License texts supplied by the installed distributions are included under `_internal/notices/` in the portable and MSI builds and embedded under `notices/` in the single executable. The same notices are available in the release's Notices ZIP.
 
@@ -6,7 +6,7 @@ The MIT license applies to Monkey Clean's original code and artwork only. Third-
 
 **This application uses Qt 6.12.1, PySide6 Essentials 6.12.1 and Shiboken6 6.12.1 under the GNU Lesser General Public License, version 3.** Copyright The Qt Company Ltd. and contributors. See [LGPLv3](licenses/lgpl-3.0.txt), [GPLv3](licenses/gpl-3.0.txt) and the [Qt third-party attributions](licenses/Qt-third-party.txt). In binary packages these texts are in the notices folder. The modules include Core, Gui, Widgets, Network, SVG and supporting platform, image, style and TLS plugins. These libraries are unmodified.
 
-The [v1.0.0 release](https://github.com/MONKEY1117/MonkeyClean/releases/tag/v1.0.0) provides the corresponding source alongside the binaries at no additional charge. Use the following files with the matching release. Checksums are listed in SHA256SUMS.txt.
+The 1.1.0 distribution includes the corresponding source archives alongside the binaries at no additional charge. Use the following files with the matching release. Checksums are listed in SHA256SUMS.txt.
 
 - qtbase-everywhere-src-6.12.1.tar.xz
 - qtimageformats-everywhere-src-6.12.1.tar.xz
@@ -17,7 +17,7 @@ Original archives are available from [Qt](https://download.qt.io/archive/qt/6.12
 
 You may modify, replace and relink the libraries and reverse engineer the application for debugging those modifications. No signature checks, activation, keys or device restrictions are imposed by Monkey Clean. For a portable or installed copy, close the program, back it up, then replace the corresponding DLLs, plugins or Python bindings under `_internal/PySide6/` and `_internal/shiboken6/` with compatible Windows x64 builds, retaining filenames and relative paths. Launch MonkeyClean.exe normally.
 
-The [application source and build scripts](https://github.com/MONKEY1117/MonkeyClean/tree/v1.0.0) are supplied under MIT. To rebuild, including the single EXE, follow docs/BUILD.md and the instructions in the upstream source archives. Install your compatible libraries into the build environment instead of the stock PySide6 and Shiboken6 wheels, then run `python -m tools.build_windows`. Use the newly generated executable. A single-file executable extracts the libraries at startup, so use the portable version for direct replacement.
+The application source and build scripts are supplied under MIT in the 1.1.0 source tree. To rebuild, including the single EXE, follow docs/BUILD.md and the instructions in the upstream source archives. Install your compatible libraries into the build environment instead of the stock PySide6 and Shiboken6 wheels, then run `python -m tools.build_windows`. Use the newly generated executable. A single-file executable extracts the libraries at startup, so use the portable version for direct replacement.
 
 ## Other software
 

@@ -20,10 +20,11 @@ from PySide6.QtWidgets import (
 )
 
 from monkeyclean import APP_NAME
+from monkeyclean.core.paper import PaperSettings
 from monkeyclean.core.settings import Settings
 from monkeyclean.services.export import ExportResult
 
-from .adjust import Adjustments
+from .adjust import Adjustments, PaperAdjustments
 from .canvas import Canvas
 from .dialogs import about, preferences
 from .jobs import Jobs
@@ -51,6 +52,7 @@ class MainWindow(QMainWindow):
         self.jobs = Jobs(self)
         self.current = None
         self.token = 0
+        self.paper_mode = False
         self.exporting = False
         self.loading = False
         self.held = False
@@ -66,11 +68,15 @@ class MainWindow(QMainWindow):
         middle, columns = box()
         self.library = Library()
         self.adjust = Adjustments()
+        self.paper_adjust = PaperAdjustments()
+        self.inspector = QStackedWidget()
+        self.inspector.addWidget(self.adjust)
+        self.inspector.addWidget(self.paper_adjust)
         columns.addWidget(self.library)
         columns.addWidget(line(True))
         columns.addWidget(self._workspace(), 1)
         columns.addWidget(line(True))
-        columns.addWidget(self.adjust)
+        columns.addWidget(self.inspector)
         layout.addWidget(middle, 1)
         layout.addWidget(line())
         layout.addWidget(self._footer())
@@ -102,13 +108,30 @@ class MainWindow(QMainWindow):
         self.open = button("导入图片", "add", "导入图片  Ctrl+O", "primary", 36)
         self.open.clicked.connect(self.browse)
         row.addWidget(self.open)
-        folder = button("添加文件夹", "folder", "导入文件夹及其子目录")
-        folder.clicked.connect(self.folder)
-        row.addWidget(folder)
+        self.folder_button = button("添加文件夹", "folder", "导入文件夹及其子目录")
+        self.folder_button.clicked.connect(self.folder)
+        row.addWidget(self.folder_button)
         self.clear = button("清空列表", "trash", "从列表移除全部图片，不删除源文件")
         self.clear.clicked.connect(self.clear_all)
         row.addWidget(self.clear)
         row.addStretch()
+        group, choices = box(spacing=2, margin=(4, 4, 4, 4), name="workModes")
+        self.work_modes = QButtonGroup(self)
+        for i, (text, icon, tip) in enumerate(
+            (
+                ("背景透明化", "cutout", "去除纸张背景，导出透明 PNG"),
+                ("纸张净化", "paper", "校正光照和底色，导出白底 PNG 或 JPG"),
+            )
+        ):
+            option = button(text, icon, tip, "workMode", 34)
+            option.setCheckable(True)
+            option.setFixedWidth(111)
+            self.work_modes.addButton(option, i)
+            choices.addWidget(option)
+        self.work_modes.button(0).setChecked(True)
+        self.work_modes.idClicked.connect(lambda index: self.set_paper(index == 1))
+        row.addWidget(group)
+        row.addSpacing(6)
         self.settings_button = button(icon="settings", tip="设置", kind="mini")
         self.settings_button.clicked.connect(self.settings_dialog)
         row.addWidget(self.settings_button)
@@ -126,7 +149,7 @@ class MainWindow(QMainWindow):
         for i, text in enumerate(("原图", "结果", "对比")):
             b = button(
                 text,
-                tip=["查看原图（按住空格）", "查看去底效果", "拖动分界线对比原图和结果"][i],
+                tip=["查看原图（按住空格）", "查看处理结果", "拖动分界线对比原图和结果"][i],
                 kind="seg",
                 height=29,
             )
@@ -145,6 +168,10 @@ class MainWindow(QMainWindow):
             self.swatches.addButton(b, i)
             row.addWidget(b)
         self.swatches.idClicked.connect(self.set_background)
+        self.white_note = label("白底输出", "count")
+        self.white_note.setToolTip("净化后的白色背景会写入图片")
+        self.white_note.hide()
+        row.addWidget(self.white_note)
         col.addWidget(self.views)
         self.stack = QStackedWidget()
         self.canvas = Canvas()
@@ -209,8 +236,10 @@ class MainWindow(QMainWindow):
     def _connect(self):
         self.library.selected.connect(self.select)
         self.library.changed.connect(self.refresh)
-        self.adjust.changed.connect(self.change)
-        self.adjust.applyAll.connect(self.apply_all)
+        for panel in (self.adjust, self.paper_adjust):
+            panel.changed.connect(self.change)
+            panel.applyAll.connect(self.apply_all)
+        self.paper_adjust.formats.idClicked.connect(self._export_labels)
         self.jobs.loaded.connect(self.loaded)
         self.jobs.failed.connect(self.mistakes.append)
         self.jobs.importDone.connect(self.import_done)
@@ -222,8 +251,50 @@ class MainWindow(QMainWindow):
     def _responsive(self):
         size = self.width()
         self.library.setFixedWidth(max(202, min(276, int(size * 0.183))))
-        self.adjust.setFixedWidth(max(288, min(346, int(size * 0.233))))
-        self.export.setText(" 导出 PNG" if size < 980 else " 导出当前图片")
+        self.inspector.setFixedWidth(max(288, min(346, int(size * 0.233))))
+        self.folder_button.setText("" if size < 1000 else " 添加文件夹")
+        self.clear.setText("" if size < 1000 else " 清空列表")
+        self._export_labels()
+
+    @property
+    def jpeg(self) -> bool:
+        return self.paper_mode and self.paper_adjust.formats.checkedId() == 1
+
+    def _export_labels(self):
+        fmt = "JPG" if self.jpeg else "PNG"
+        what = "白底" if self.paper_mode else "透明"
+        self.export.setText(
+            f" 导出 {fmt}" if self.paper_mode or self.width() < 980 else " 导出当前图片"
+        )
+        self.export.setToolTip(f"原始分辨率{what} {fmt}  Ctrl+S")
+        self.batch.setToolTip(f"批量导出{what} {fmt} 或 ZIP  Ctrl+Shift+S")
+
+    def set_paper(self, enabled: bool) -> None:
+        """Keep library, selection and viewport while invalidating the previous result."""
+        if self.paper_mode == enabled:
+            return
+        self.paper_mode = enabled
+        self.work_modes.button(int(enabled)).setChecked(True)
+        self.inspector.setCurrentIndex(int(enabled))
+        for swatch in self.swatches.buttons():
+            swatch.setVisible(not enabled)
+        self.white_note.setVisible(enabled)
+        self.canvas.set_background("white" if enabled else self.background)
+        self._export_labels()
+        for entry in self.library.entries.values():
+            if entry is not self.current and entry.state.text() != "待预览":
+                entry.status("待预览")
+        self.select(self.current)
+
+    def _params(self, entry: Entry) -> Settings | PaperSettings:
+        return entry.paper_settings if self.paper_mode else entry.settings
+
+    @staticmethod
+    def _assign(entry: Entry, settings: Settings | PaperSettings) -> None:
+        if isinstance(settings, PaperSettings):
+            entry.paper_settings = settings
+        else:
+            entry.settings = settings
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -243,7 +314,7 @@ class MainWindow(QMainWindow):
     def set_background(self, index: int):
         self.background = self.backgrounds[index]
         self.swatches.button(index).setChecked(True)
-        self.canvas.set_background(self.background)
+        self.canvas.set_background("white" if self.paper_mode else self.background)
 
     def settings_dialog(self):
         choice = preferences(self, self.dark, self.background)
@@ -358,7 +429,9 @@ class MainWindow(QMainWindow):
         self.clear.setEnabled(enabled or self.loading)
         self.export.setEnabled(enabled and not self.exporting)
         self.batch.setEnabled(enabled and not self.exporting and not self.loading)
-        self.adjust.apply.setEnabled(len(self.library.entries) > 1 and not self.loading)
+        self.inspector.currentWidget().apply.setEnabled(
+            len(self.library.entries) > 1 and not self.loading
+        )
 
     def clear_all(self):
         if (self.current or self.loading) and QMessageBox.question(
@@ -382,41 +455,41 @@ class MainWindow(QMainWindow):
         self.current = entry
         self.token += 1
         self.canvas.set_images(None, None)
-        self.adjust.setEnabled(bool(entry))
+        self.inspector.setEnabled(bool(entry))
         self.views.setVisible(bool(entry))
         self.zoom_bar.setVisible(bool(entry))
         self.refresh()
         if not entry:
             self.jobs.discard_preview()
-            self.adjust.sync(Settings())
+            self.inspector.currentWidget().sync(PaperSettings() if self.paper_mode else Settings())
             self.stack.setCurrentWidget(self.canvas)
             self.message("本地处理   ·   图片不会上传")
             return
-        self.adjust.sync(entry.settings)
+        self.inspector.currentWidget().sync(self._params(entry))
         self.set_mode(self.modes.index(entry.mode))
         self.wait.setText("正在准备预览…")
         self.stack.setCurrentWidget(self.wait)
         self.schedule()
 
-    def change(self, settings: Settings) -> None:
-        if self.current and self.current.settings != settings:
-            self.current.settings = settings
-            self.adjust.sync(settings)
+    def change(self, settings: Settings | PaperSettings) -> None:
+        if self.paper_mode != isinstance(settings, PaperSettings):
+            return
+        if self.current and self._params(self.current) != settings:
+            self._assign(self.current, settings)
+            self.inspector.currentWidget().sync(settings)
             self.schedule()
 
     def apply_all(self):
         if not self.current:
             return
         if (
-            QMessageBox.question(
-                self, "应用到全部图片", "用当前图片的参数替换列表中其他图片的调整？"
-            )
+            QMessageBox.question(self, "应用到全部图片", "仅将当前模式的参数应用到其他图片？")
             != QMessageBox.StandardButton.Yes
         ):
             return
         for entry in self.library.entries.values():
             if entry != self.current:
-                entry.settings = self.current.settings
+                self._assign(entry, self._params(self.current))
                 entry.status("待预览")
         self.message(f"已将参数应用到 {len(self.library.entries)} 张图片")
 
@@ -424,7 +497,7 @@ class MainWindow(QMainWindow):
         self.token += 1
         self.current.status("处理中")
         self.message("正在更新预览…")
-        self.jobs.preview(self.token, self.current.path, self.current.settings)
+        self.jobs.preview(self.token, self.current.path, self._params(self.current))
 
     def ready(self, token: int, original: QImage, result: QImage):
         if token != self.token or not self.current:
@@ -457,11 +530,12 @@ class MainWindow(QMainWindow):
         dialog.setWindowTitle("批量导出")
         dialog.setText(f"导出全部 {len(self.library.entries)} 张图片")
         dialog.setInformativeText("每张图片按当前参数和原始分辨率处理，同名文件自动编号。")
-        png = dialog.addButton("PNG 文件夹", QMessageBox.ButtonRole.AcceptRole)
+        fmt = "JPG" if self.jpeg else "PNG"
+        folder = dialog.addButton(f"{fmt} 文件夹", QMessageBox.ButtonRole.AcceptRole)
         archive = dialog.addButton("ZIP 压缩包", QMessageBox.ButtonRole.ActionRole)
         dialog.addButton("取消", QMessageBox.ButtonRole.RejectRole)
         dialog.exec()
-        if dialog.clickedButton() in (png, archive):
+        if dialog.clickedButton() in (folder, archive):
             self.choose_export(True, dialog.clickedButton() == archive)
 
     def choose_export(self, batch: bool, zipped: bool = False):
@@ -471,20 +545,23 @@ class MainWindow(QMainWindow):
             self, "选择导出目录", self.config.value("folder", "")
         )
         if target:
-            self.start_export(Path(target), batch, zipped)
+            self.start_export(Path(target), batch, zipped, jpeg=self.jpeg)
 
-    def start_export(self, target: Path, batch: bool, zipped: bool = False):
+    def start_export(self, target: Path, batch: bool, zipped: bool = False, jpeg: bool = False):
         if self.exporting or not self.current:
             return
         entries = self.library.entries.values() if batch else [self.current]
-        snapshot = [(e.path, e.settings) for e in entries]
+        snapshot = [(e.path, self._params(e)) for e in entries]
         self.exporting = True
         self.refresh()
         self.show_folder.hide()
         self.progress.show()
         self.cancel.show()
         self.update_progress(0, len(snapshot))
-        self.jobs.export(snapshot, target, zipped)
+        if self.paper_mode and jpeg:
+            self.jobs.export(snapshot, target, zipped, jpeg=True)
+        else:
+            self.jobs.export(snapshot, target, zipped)
 
     def update_progress(self, done: int, total: int):
         self.progress.setRange(0, total)
@@ -568,7 +645,7 @@ class MainWindow(QMainWindow):
         if (
             self.exporting
             and QMessageBox.question(
-                self, "正在导出", "取消剩余导出并退出？已完成的 PNG 将保留，未完成的 ZIP 将丢弃。"
+                self, "正在导出", "取消剩余导出并退出？已完成的图片将保留，未完成的 ZIP 将丢弃。"
             )
             != QMessageBox.StandardButton.Yes
         ):

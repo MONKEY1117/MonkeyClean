@@ -1,5 +1,6 @@
 """Synthetic local workload for the real Jobs adapter. Run python -m tools.benchmark_jobs."""
 
+import argparse
 import ctypes
 import json
 import os
@@ -15,6 +16,7 @@ import numpy as np
 from PIL import Image
 from PySide6.QtWidgets import QApplication
 
+from monkeyclean.core.paper import PaperSettings, clean_paper
 from monkeyclean.core.settings import Settings
 from monkeyclean.image_io.pixels import load_image, to_pillow
 from monkeyclean.services.processing import process
@@ -45,7 +47,9 @@ def _memory_mib() -> dict:
     return {"peak": round(counters.peak / 2**20, 1), "current": round(counters.working / 2**20, 1)}
 
 
-def _case(app: QApplication, count: int, width: int, height: int, root: Path) -> dict:
+def _case(
+    app: QApplication, count: int, width: int, height: int, root: Path, *, paper: bool = False
+) -> dict:
     folder = root / "原图"
     folder.mkdir()
     to_pillow(chart("shadow", width, height)[0]).save(root / "source.jpg", quality=90)
@@ -77,7 +81,8 @@ def _case(app: QApplication, count: int, width: int, height: int, root: Path) ->
         result = {"n": count, "width": width, "height": height}
         result["thumb_ms"] = measure(lambda: jobs.add([folder]), lambda: imported)
         assert len(loaded) == count and all(row[2:] == (width, height) for row in loaded)
-        params = Settings()
+        parameter_type = PaperSettings if paper else Settings
+        params = parameter_type()
         result["first_ms"] = measure(lambda: jobs.preview(0, paths[0], params), lambda: frames)
         first = frames.pop()[2]
         result["preview"] = [first.width(), first.height()]
@@ -85,7 +90,8 @@ def _case(app: QApplication, count: int, width: int, height: int, root: Path) ->
         cached = []
         for i in range(5):
             ms = measure(
-                lambda i=i: jobs.preview(i + 1, paths[0], Settings(density=120 + i)), lambda: frames
+                lambda i=i: jobs.preview(i + 1, paths[0], parameter_type(density=120 + i)),
+                lambda: frames,
             )
             assert frames.pop()[0] == i + 1
             cached.append(ms)
@@ -104,10 +110,14 @@ def _case(app: QApplication, count: int, width: int, height: int, root: Path) ->
                     assert len(zip_file.namelist()) == count and zip_file.testzip() is None
             else:
                 with Image.open(summary.files[0]) as image:
-                    assert image.size == (width, height) and image.mode == "RGBA"
+                    assert image.size == (width, height) and image.mode == (
+                        "RGB" if paper else "RGBA"
+                    )
         result["rss_mib"] = _memory_mib()
+        label = "cleaned" if paper else "transparent"
+        algorithm = clean_paper if paper else process
         np.testing.assert_array_equal(
-            load_image(root / "结果" / "液压 000_transparent.png"), process(load_image(paths[0]))
+            load_image(root / "结果" / f"液压 000_{label}.png"), algorithm(load_image(paths[0]))
         )
         assert all(path.read_bytes() == jpeg for path in paths)
         return result
@@ -116,6 +126,9 @@ def _case(app: QApplication, count: int, width: int, height: int, root: Path) ->
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--paper", action="store_true", help="Benchmark white-paper output")
+    args = parser.parse_args()
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     cv2.setNumThreads(min(4, os.cpu_count() or 1))
     app = QApplication([])
@@ -127,13 +140,14 @@ def main() -> None:
         "idle_mib": _memory_mib(),
         "runs": [],
     }
-    for n in [1, 10, 50, 100, 100, 100, 100, 100, 1]:
-        w, h = (4000, 3000) if len(report["runs"]) == 8 else (960, 600)
+    counts = [1, 10, 50, 50, 50, 1] if args.paper else [1, 10, 50, 100, 100, 100, 100, 100, 1]
+    for index, n in enumerate(counts):
+        w, h = (4000, 3000) if index == len(counts) - 1 else (960, 600)
         with TemporaryDirectory() as tmp:
-            case = _case(app, n, w, h, Path(tmp))
+            case = _case(app, n, w, h, Path(tmp), paper=args.paper)
             report["runs"].append(case)
             print(case, flush=True)
-    output = Path("artifacts") / "performance.json"
+    output = Path("artifacts") / ("performance-paper.json" if args.paper else "performance.json")
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding="utf8")
 

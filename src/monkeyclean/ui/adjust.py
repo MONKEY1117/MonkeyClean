@@ -1,4 +1,4 @@
-"""Editing widgets translate slider actions to immutable P1 settings."""
+"""Editing widgets translate slider actions to immutable per-image settings."""
 
 from dataclasses import replace
 from functools import partial
@@ -17,7 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from monkeyclean.core.settings import SLIDERS, Mode, Settings
+from monkeyclean.core.paper import PaperSettings
+from monkeyclean.core.settings import SLIDERS, Mode, Settings, Slider
 
 from .style import box, button, label, line
 
@@ -39,12 +40,22 @@ FIELDS = {
 }
 
 
+PAPER_FIELDS = {
+    "strength": ("净化强度", "%", "调高可进一步减少纸纹和底色。若浅色内容变淡，可适当调低。"),
+    "density": ("文字浓度", "%", "调整文字和图形的深浅，100% 保持自然浓度。"),
+    "protect": ("细线保护", "%", "调高可保留浅色表格和细小笔画，也可能保留部分纸纹。"),
+}
+PAPER_SLIDERS = {"strength": Slider(0, 100), "density": Slider(50, 150), "protect": Slider(0, 100)}
+
+
 class Parameter(QWidget):
     changed = Signal(int)
 
-    def __init__(self, key: str):
+    def __init__(self, key: str, *, paper: bool = False):
         super().__init__()
-        name, unit, tip = FIELDS[key]
+        name, unit, tip = (PAPER_FIELDS if paper else FIELDS)[key]
+        bounds = (PAPER_SLIDERS if paper else SLIDERS)[key]
+        default = getattr(PaperSettings() if paper else Settings(), key)
         self.setToolTip(tip)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -68,11 +79,11 @@ class Parameter(QWidget):
             control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             control.installEventFilter(self)
             control.setAccessibleName(name)
-            control.setRange(SLIDERS[key].low, SLIDERS[key].high)
+            control.setRange(bounds.low, bounds.high)
         self.spin.valueChanged.connect(self.slider.setValue)
         self.slider.valueChanged.connect(self.spin.setValue)
         self.slider.valueChanged.connect(self.changed)
-        restore.clicked.connect(lambda: self.slider.setValue(getattr(Settings(), key)))
+        restore.clicked.connect(lambda: self.slider.setValue(default))
         row.addWidget(self.spin)
         layout.addWidget(head)
         layout.addWidget(self.slider)
@@ -85,11 +96,11 @@ class Parameter(QWidget):
         return super().eventFilter(obj, event)
 
 
-class Adjustments(QWidget):
+class _Panel(QWidget):
     changed = Signal(object)
     applyAll = Signal()
 
-    def __init__(self):
+    def __init__(self, defaults: Settings | PaperSettings):
         super().__init__()
         self.setObjectName("panel")
         outer = QVBoxLayout(self)
@@ -99,7 +110,7 @@ class Adjustments(QWidget):
         row.addWidget(label("参数调整", "heading"))
         row.addStretch()
         self.reset = button("重置", "reset", "恢复当前图片的默认参数", height=30)
-        self.reset.clicked.connect(lambda: self.changed.emit(Settings()))
+        self.reset.clicked.connect(lambda: self.changed.emit(defaults))
         row.addWidget(self.reset)
         outer.addWidget(header)
         self.scroll = QScrollArea()
@@ -108,6 +119,24 @@ class Adjustments(QWidget):
         body, layout = box(True, 7, (18, 2, 18, 10), "settingsBody")
         self.scroll.setWidget(body)
         outer.addWidget(self.scroll, 1)
+        self.body = layout
+        outer.addWidget(line())
+        foot, row = box(margin=(16, 10, 16, 10))
+        self.apply = button(
+            "应用到全部图片", "stack", "用当前参数替换所有已导入图片的参数", "outline", 36
+        )
+        self.apply.clicked.connect(self.applyAll.emit)
+        row.addWidget(self.apply)
+        outer.addWidget(foot)
+
+    def change(self, key: str, value: object, *_) -> None:
+        self.changed.emit(replace(self.current, **{key: value}))
+
+
+class Adjustments(_Panel):
+    def __init__(self):
+        super().__init__(Settings())
+        layout = self.body
         self.modes = QButtonGroup(self)
         grid = QGridLayout()
         grid.setSpacing(7)
@@ -144,14 +173,6 @@ class Adjustments(QWidget):
             row.addWidget(b, 1)
         layout.addWidget(colors)
         layout.addStretch()
-        outer.addWidget(line())
-        foot, row = box(margin=(16, 10, 16, 10))
-        self.apply = button(
-            "应用到全部图片", "stack", "用当前参数替换所有已导入图片的参数", "outline", 36
-        )
-        self.apply.clicked.connect(self.applyAll.emit)
-        row.addWidget(self.apply)
-        outer.addWidget(foot)
         self.sync(Settings())
 
     def sync(self, settings: Settings) -> None:
@@ -172,9 +193,6 @@ class Adjustments(QWidget):
         custom.setStyleSheet(f"border-bottom: 4px solid {color.name()};" if selected == 3 else "")
         custom.setToolTip(f"选择 RGB 颜色  {color.name()}")
 
-    def change(self, key: str, value: object, *_) -> None:
-        self.changed.emit(replace(self.current, **{key: value}))
-
     def color(self, index: int, *_) -> None:
         values = [self.current.color, (0, 0, 0), (64, 64, 64)]
         if index == 3:
@@ -184,3 +202,61 @@ class Adjustments(QWidget):
                 return
             values.append(choice.getRgb()[:3])
         self.changed.emit(replace(self.current, keep_color=index == 0, color=values[index]))
+
+
+class PaperAdjustments(_Panel):
+    """Document settings follow each image. Output format is a session choice."""
+
+    def __init__(self):
+        super().__init__(PaperSettings())
+        layout = self.body
+        self.controls = {}
+        layout.addWidget(label("纸面与阴影", "heading"))
+        for key in PAPER_FIELDS:
+            if key == "density":
+                self._hint("自动校正阴影和偏色，提亮纸面。")
+                self._section("文字与线条")
+            ctrl = Parameter(key, paper=True)
+            ctrl.changed.connect(partial(self.change, key))
+            self.controls[key] = ctrl
+            layout.addWidget(ctrl)
+        self._hint("浅色横线变淡时，可提高细线保护。")
+        self._section("印刷颜色")
+        self.colors = self._options(("保留彩色", "转为灰度"))
+        self.colors.idClicked.connect(lambda i: self.change("keep_color", i == 0))
+        self._section("导出格式")
+        self.formats = self._options(("无损 PNG", "高质量 JPG"))
+        self._hint("白色背景将写入图片，保留原始分辨率。")
+        layout.addStretch()
+        self.sync(PaperSettings())
+
+    def _section(self, title: str) -> None:
+        self.body.addSpacing(4)
+        self.body.addWidget(line())
+        self.body.addSpacing(4)
+        self.body.addWidget(label(title, "heading"))
+
+    def _hint(self, text: str) -> None:
+        hint = label(text, "small")
+        hint.setWordWrap(True)
+        self.body.addWidget(hint)
+
+    def _options(self, options: tuple[str, str]) -> QButtonGroup:
+        group = QButtonGroup(self)
+        widget, row = box(spacing=6)
+        for idx, text in enumerate(options):
+            choice = button(text, kind="mode", height=34)
+            choice.setCheckable(True)
+            group.addButton(choice, idx)
+            row.addWidget(choice, 1)
+        group.button(0).setChecked(True)
+        self.body.addWidget(widget)
+        return group
+
+    def sync(self, settings: PaperSettings) -> None:
+        self.current = settings
+        for key, ctrl in self.controls.items():
+            ctrl.blockSignals(True)
+            ctrl.slider.setValue(getattr(settings, key))
+            ctrl.blockSignals(False)
+        self.colors.button(int(not settings.keep_color)).setChecked(True)

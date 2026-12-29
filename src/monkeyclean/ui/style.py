@@ -31,6 +31,8 @@ PATHS = {
     "stack": "M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5",
     "fit": "M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5",
     "reset": "M3 4v6h6M3 10a9 9 0 1 1 1 7",
+    "cutout": "M3 8V4h4M17 4h4v4M3 16v4h4M17 20h4v-4M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+    "paper": "M5 3h9l5 5v13H5zM14 3v5h5M9 12h6M9 16h4",
     "adaptive": "M4 20L16 8l-3-3L1 17zM9 9l3 3M19 12v6m-3-3h6M5 2v5M2.5 4.5h5M20 2v4M18 4h4",
     "global": "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18M15 7v10M18 10v4",
     "shadow": "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v3"
@@ -143,7 +145,7 @@ def theme(root: QWidget, dark: bool) -> None:
                 "#ffffff"
                 if b.property("kind") == "primary"
                 else accent
-                if b.property("kind") in ("mode", "outline")
+                if b.property("kind") in ("mode", "outline", "workMode")
                 else muted
             )
             b.setIcon(glyph(name, color))
@@ -221,6 +223,14 @@ def theme(root: QWidget, dark: bool) -> None:
         border:1px solid #368cf5;
         color:{accent};
         font-weight:600;
+    }}
+    QWidget#workModes{{background:{bg};border:1px solid {border};border-radius:10px;}}
+    QPushButton[kind="workMode"]{{font-weight:600;}}
+    QPushButton[kind="workMode"]:hover{{background:{hover};}}
+    QPushButton[kind="workMode"]:checked{{
+        background:{tint};
+        color:{accent};
+        border:1px solid #368cf5;
     }}
     QPushButton[kind="seg"]:checked{{
         background:{base};

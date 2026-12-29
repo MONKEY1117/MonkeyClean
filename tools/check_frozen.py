@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
+from tools.build_windows import INSTALL_DIR, NAME, RELEASE, ROOT, VERSION
 
 
 def check(executable: Path, folder: Path) -> dict:
@@ -28,40 +28,53 @@ def check(executable: Path, folder: Path) -> dict:
         check=False,
     )
     seconds = round(perf_counter() - start, 3)
-    report = json.loads((folder / "result.json").read_text(encoding="utf8"))
-    assert result.returncode == 0 and report["passed"] and report["frozen"], report
+    path = folder / "result.json"
+    if not path.is_file():
+        raise RuntimeError(
+            f"{folder.name} did not produce a report. Exit 0x{result.returncode & 0xFFFFFFFF:08X}, "
+            f"elapsed {seconds}s, test folder created: {folder.exists()}"
+        )
+    report = json.loads(path.read_text(encoding="utf8"))
+    if not (
+        result.returncode == 0
+        and report["passed"]
+        and report["frozen"]
+        and report["version"] == VERSION
+        and report["paper"] == "ok"
+    ):
+        raise RuntimeError(report)
     return {**report, "process_seconds": seconds}
 
 
 def main() -> None:
-    release = ROOT / "release"
+    stem = f"{NAME}-v{VERSION}-Windows-x64"
     report = {}
     with TemporaryDirectory(prefix="Test MonkeyClean-") as temp:
         root = Path(temp)
-        with ZipFile(release / "MonkeyClean-v1.0.0-Windows-x64-Portable.zip") as z:
+        with ZipFile(RELEASE / f"{stem}-Portable.zip") as z:
             assert z.testzip() is None
             z.extractall(root)
         media = root / "installer"
         msi = Path(os.environ["SystemRoot"]) / "System32/msiexec.exe"
-        setup = release / "MonkeyClean-v1.0.0-Windows-x64-Setup.msi"
+        setup = RELEASE / f"{stem}-Setup.msi"
         subprocess.run(
             f'"{msi}" /a "{setup}" /qn TARGETDIR="{media}"',
             check=True,
             timeout=180,
         )
         single = root / "standalone.exe"
-        shutil.copyfile(release / "MonkeyClean-v1.0.0-Windows-x64.exe", single)
+        shutil.copyfile(RELEASE / f"{stem}.exe", single)
         for name, exe in {
             "portable": root / "MonkeyClean/MonkeyClean.exe",
             "single": single,
-            "msi_media": media / "MonkeyClean/MonkeyClean.exe",
+            "msi_media": media / INSTALL_DIR / "MonkeyClean.exe",
         }.items():
             assert exe.is_file(), exe
             for run in (1, 2):
                 key = f"{name}-{run}"
                 report[key] = check(exe, root / key)
                 print(key, report[key], flush=True)
-    out = ROOT / "artifacts/frozen.json"
+    out = ROOT / f"artifacts/frozen-v{VERSION}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=2), encoding="utf8")
 

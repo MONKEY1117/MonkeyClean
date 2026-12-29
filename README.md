@@ -19,23 +19,40 @@
 
 </div>
 
-Monkey Clean 是一款免费、开源、完全离线的 Windows 图片去底工具。把拍下的手绘电路图、手写公式或签名拖进窗口，就能把纸张和阴影变成透明背景，保留笔迹原有的颜色与深浅，方便插入报告、讲义和幻灯片。
+Monkey Clean 是一款免费开源的 Windows 图片处理工具。想把手写公式放进幻灯片，可以去掉纸张背景。想把拍下的实验报告纸做成空白底版，可以保留印刷版面，将纸面还原成白色。所有处理都在本机完成，无需注册、上传或联网。
 
-无需注册，无需联网，图片始终留在本机。
+| 工作模式 | 适合的图片 | 导出 |
+| --- | --- | --- |
+| **背景透明化** | 手写公式、签名、手绘线路图 | 透明 PNG |
+| **纸张净化** · 1.1 新增 | 实验报告纸、表格、试卷、笔记 | 白底 PNG 或高质量 JPG |
 
-![拖动蓝色分隔线，对照原始纸面与透明结果](docs/screenshots/workspace.png)
+![同一个窗口中对比纸张净化前后的实验报告](docs/screenshots/paper.png)
 
 ## 下载与使用
 
-**推荐 [Windows x64 便携版 ZIP](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.0.0/MonkeyClean-v1.0.0-Windows-x64-Portable.zip)**。完整解压后打开 `MonkeyClean.exe`，保留同级的 `_internal` 文件夹。无需安装 Python。
+**v1.1.0 目前为本地验收版。** [公开下载页](https://github.com/MONKEY1117/MonkeyClean/releases/latest)仍为 v1.0.0，仅支持背景透明化。
 
-希望从开始菜单启动？选择 [MSI 安装版](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.0.0/MonkeyClean-v1.0.0-Windows-x64-Setup.msi)。也可以直接运行 [独立 EXE](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.0.0/MonkeyClean-v1.0.0-Windows-x64.exe)，首次启动需要解压到临时目录，通常稍慢。
+首选以 `Windows-x64-Portable.zip` 结尾的便携版。完整解压后打开 `MonkeyClean.exe`，保留同级的 `_internal` 文件夹。用 `Setup.msi` 安装可从开始菜单启动。独立的 `Windows-x64.exe` 会自动解压到临时目录，启动稍慢。三种版本均无需安装 Python。
 
 适用于 Windows 10/11 64 位。程序未签名，请从 [GitHub Releases](https://github.com/MONKEY1117/MonkeyClean/releases/latest) 获取并核对 SHA-256。如系统提示缺少 MSVCP 或 VCRUNTIME，请安装 [微软官方 x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。
 
 1. **导入**　拖入图片或整个文件夹，也可按 `Ctrl+V` 粘贴。支持 PNG、JPEG、WebP 和 BMP。
-2. **调整**　先试默认的自适应去底。拖动分界线检查细节，按住空格查看原图。如果细线变淡，可降低背景过滤或提高笔迹浓度。
-3. **导出**　按 `Ctrl+S` 保存原分辨率透明 PNG。按 `Ctrl+Shift+S` 批量导出 PNG 或 ZIP，同名文件自动编号。
+2. **选择模式**　顶部选择「背景透明化」或「纸张净化」。用「对比」拖动分隔线，按住空格看原图。切换模式保留列表、选中项和两套调整。
+3. **导出**　按 `Ctrl+S` 保存当前图片，或用 `Ctrl+Shift+S` 批量导出到文件夹或 ZIP。同名文件自动编号。
+
+## 用手机照片制作白底底版
+
+选「纸张净化」，保留默认值，点击「导出 PNG」。程序按局部光照还原纸色，保护细线和彩色印刷，保留原图的像素尺寸和版面。白色会直接写入 `原文件名_cleaned.png`，可以插入 Word 或 WPS。需要小文件时选择高质量 JPG。
+
+![实验报告模拟照片与默认净化结果](docs/screenshots/paper-comparison.png)
+
+若浅色横线太淡，先提高「细线保护」或降低「净化强度」。如果拍进了桌面边缘，它也会保留。软件不会自动裁切、校正透视或重排文字。[了解算法和测试方法](docs/paper.md)
+
+## 背景透明化
+
+默认「自适应去底」延续 1.0 的逐像素处理。白色、黑色和棋盘格只影响预览，导出的 `原文件名_transparent.png` 保留透明通道。
+
+![拖动蓝色分隔线，对照原始纸面与透明结果](docs/screenshots/workspace.png)
 
 ## 换个背景看效果
 

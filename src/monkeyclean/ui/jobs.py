@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
 
 from monkeyclean.core.extraction import Pixels
+from monkeyclean.core.paper import PaperSettings
 from monkeyclean.core.settings import Settings
 from monkeyclean.services.export import ExportResult, export_batch
 from monkeyclean.services.paths import native_path
@@ -93,7 +94,7 @@ class Jobs(QObject):
         self._paths: list[Path] = []
         self._cache = PreviewCache()
         self._revision = 0
-        self._pending: tuple[int, Path, Settings] | None = None
+        self._pending: tuple[int, Path, Settings | PaperSettings] | None = None
         self._rendering = False
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -129,7 +130,7 @@ class Jobs(QObject):
 
         self._pool.submit(work)
 
-    def preview(self, token: int, path: Path, settings: Settings) -> None:
+    def preview(self, token: int, path: Path, settings: Settings | PaperSettings) -> None:
         """Coalesce input bursts to one revision. Never enqueue work behind a busy render."""
         if not self._closed:
             self._revision += 1
@@ -162,7 +163,12 @@ class Jobs(QObject):
         self._cache = PreviewCache()
 
     def export(
-        self, items: list[tuple[Path, Settings]], target: Path, zipped: bool = False
+        self,
+        items: list[tuple[Path, Settings | PaperSettings]],
+        target: Path,
+        zipped: bool = False,
+        *,
+        jpeg: bool = False,
     ) -> None:
         if self._closed or self._export_stop is not None:
             raise RuntimeError("暂时无法开始新的导出")
@@ -174,7 +180,9 @@ class Jobs(QObject):
 
         def work() -> None:
             try:
-                result = export_batch(batch, target, zipped, cancel=stop, progress=report)
+                result = export_batch(
+                    batch, target, zipped, jpeg=jpeg, cancel=stop, progress=report
+                )
             except Exception as exc:
                 result = ExportResult(target, errors=[_details(exc)])
             self._notice.emit("export_end", result)

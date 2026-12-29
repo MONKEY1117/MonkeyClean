@@ -1,6 +1,7 @@
 """Build local, unsigned x64 Windows packages using the project's Python 3.12."""
 
 import argparse
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -16,8 +17,59 @@ ROOT = Path(__file__).resolve().parents[1]
 ICON = ROOT / "src/monkeyclean/assets/monkey.ico"
 NAME = "MonkeyClean"
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+RELEASE = ROOT / "release" / f"v{VERSION}"
+INSTALL_DIR = f"{NAME}-{VERSION}"
+# Hashes verified against the upstream source archives for the pinned Qt wheels.
+QT_SOURCES = {
+    "pyside-setup-everywhere-src-6.12.1.tar.xz": (
+        "0aa1cc6fccad1a3d326c01a793597d2c7cc9c81a9da2c2dd37e5d0bab04f2300"
+    ),
+    "qtbase-everywhere-src-6.12.1.tar.xz": (
+        "cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53"
+    ),
+    "qtimageformats-everywhere-src-6.12.1.tar.xz": (
+        "20a40732228cf0734c5b2335d4a816c1cab97dcdcc6d13073c0b1065e1c6c608"
+    ),
+    "qtsvg-everywhere-src-6.12.1.tar.xz": (
+        "6a7157a9a0556a129ae6582c7fbe57a0d6c0b83083cfcbd38d5d4a93b30c46e1"
+    ),
+}
 # Keep pre-release test builds separate from signed-off release outputs.
 BUILD = ROOT / "build" / "windows"
+
+
+def sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def qt_sources() -> list[Path]:
+    """Require matching Qt sources for redistribution. Never fetch files at runtime."""
+    for package in ("PySide6-Essentials", "shiboken6"):
+        if distribution(package).version != "6.12.1":
+            raise RuntimeError(f"Expected {package} 6.12.1. Check requirements and Qt sources.")
+    files = []
+    for name, digest in QT_SOURCES.items():
+        for folder in (ROOT / "build/qt-sources", ROOT / "release", RELEASE):
+            path = folder / name
+            if path.is_file() and sha256(path) == digest:
+                files.append(path)
+                break
+        else:
+            raise FileNotFoundError(
+                f"Missing or damaged build/qt-sources/{name}. See docs/BUILD.md"
+            )
+    return files
+
+
+def checksums(folder: Path, version: str, *, msi: bool, sources: bool) -> str:
+    stem = f"{NAME}-v{version}"
+    names = [f"{stem}-Notices.zip", f"{stem}-Windows-x64-Portable.zip", f"{stem}-Windows-x64.exe"]
+    if msi:
+        names.append(f"{stem}-Windows-x64-Setup.msi")
+    if sources:
+        names.extend(QT_SOURCES)
+    return "".join(f"{sha256(folder / name)}  {name}\n" for name in sorted(names))
 
 
 def make_notices(target: Path) -> None:
@@ -63,12 +115,21 @@ def write_version(dest: Path, version: str) -> None:
     )
 
 
-def validate(path: Path) -> None:
-    with pefile.PE(str(path)) as pe:
+def validate(path: Path, version: str = VERSION) -> None:
+    with pefile.PE(str(path), fast_load=True) as pe:
+        pe.parse_data_directories([pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]])
         if pe.FILE_HEADER.Machine != 0x8664 or pe.OPTIONAL_HEADER.Subsystem != 2:
             raise RuntimeError(f"Expected a Windows x64 graphical executable: {path}")
         if not {3, 14, 16}.issubset({item.id for item in pe.DIRECTORY_ENTRY_RESOURCE.entries}):
             raise RuntimeError(f"Icon or version information missing: {path}")
+        major, minor, patch = map(int, version.split("."))
+        expected = ((major << 16) | minor, patch << 16)
+        info = pe.VS_FIXEDFILEINFO[0]
+        if (info.FileVersionMS, info.FileVersionLS) != expected or (
+            info.ProductVersionMS,
+            info.ProductVersionLS,
+        ) != expected:
+            raise RuntimeError(f"Expected {version} in PE metadata of {path}")
 
 
 def build(*, trial: bool, no_msi: bool) -> None:
@@ -77,7 +138,10 @@ def build(*, trial: bool, no_msi: bool) -> None:
         raise RuntimeError("Use 64-bit Windows CPython 3.12")
     if not ICON.is_file():
         raise FileNotFoundError(ICON)
-    dest = BUILD / "trial" if trial else ROOT / "release"
+    sources = [] if trial else qt_sources()
+    dest = BUILD / "trial" if trial else RELEASE
+    if dest.is_symlink() or dest.is_junction():
+        raise ValueError(f"Expected a local build directory: {dest}")
     dest.mkdir(parents=True, exist_ok=True)
     BUILD.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=BUILD) as scratch:
@@ -104,8 +168,8 @@ def build(*, trial: bool, no_msi: bool) -> None:
         folder = dist / NAME
         bundled = folder / "_internal"
         single = dist / "MonkeyCleanStandalone.exe"
-        validate(single)
-        validate(folder / "MonkeyClean.exe")
+        validate(single, version)
+        validate(folder / "MonkeyClean.exe", version)
         for suffix in [
             "PySide6/plugins/platforms/qwindows.dll",
             "monkeyclean/assets/monkey.ico",
@@ -151,6 +215,14 @@ def build(*, trial: bool, no_msi: bool) -> None:
             str(dest / f"MonkeyClean-v{version}-Notices"), "zip", work / "bundle-notices"
         )
         shutil.copyfile(ROOT / "THIRD_PARTY_NOTICES.md", dest / "THIRD_PARTY_NOTICES.md")
+        for path in sources:
+            if path.parent != dest:
+                shutil.copyfile(path, dest / path.name)
+        (dest / "SHA256SUMS.txt").write_text(
+            checksums(dest, version, msi=not no_msi, sources=not trial),
+            encoding="ascii",
+            newline="\n",
+        )
     print(f"Built {version} in {dest}")
 
 

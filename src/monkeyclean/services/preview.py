@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from monkeyclean.core.extraction import Pixels
+from monkeyclean.core.paper import PaperSettings, PaperSnapshot, prepare_paper
 from monkeyclean.core.settings import Mode, Settings
 from monkeyclean.image_io.pixels import load_image
 from monkeyclean.services.paths import native_path
@@ -57,10 +58,10 @@ class PreviewCache:
     def __init__(self) -> None:
         self._key: tuple | None = None
         self._image: Pixels | None = None
-        self._prepared: PreparedImage | None = None
+        self._prepared: PreparedImage | PaperSnapshot | None = None
 
-    def render(self, path: Path, settings: Settings) -> tuple[Pixels, Pixels]:
-        """Return read-only BGR(A) source and an independent straight BGRA result."""
+    def render(self, path: Path, settings: Settings | PaperSettings) -> tuple[Pixels, Pixels]:
+        """Return read-only BGR(A) source and an independent BGR paper or straight BGRA result."""
         path = native_path(path)
         meta = path.stat()
         key = (path, meta.st_mtime_ns, meta.st_ctime_ns, meta.st_size, meta.st_ino)
@@ -73,8 +74,12 @@ class PreviewCache:
             self._key = key
         assert self._image is not None
         snapshot = self._prepared
+        if isinstance(settings, PaperSettings):
+            if not isinstance(snapshot, PaperSnapshot):
+                self._prepared = prepare_paper(self._image)
+            return self._image, self._prepared.render(settings)
         if (
-            snapshot is None
+            not isinstance(snapshot, PreparedImage)
             or snapshot.mode != settings.mode
             or (settings.mode != Mode.GLOBAL and snapshot.radius_percent != settings.radius_percent)
         ):

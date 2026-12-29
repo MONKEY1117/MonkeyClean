@@ -51,11 +51,11 @@ def preferences(parent, dark: bool, background: str) -> tuple | None:
     bg = QComboBox()
     bg.addItems(["透明棋盘格", "白色", "黑色"])
     bg.setCurrentIndex(backgrounds.index(background))
-    for title, combo in (("界面主题", theme), ("预览背景", bg)):
+    for title, combo in (("界面主题", theme), ("透明化预览背景", bg)):
         combo.setMinimumSize(210, 34)
         form.addRow(title, combo)
     outer.addLayout(form)
-    outer.addWidget(label("背景仅用于预览，导出的 PNG 始终保留透明度。", "small"))
+    outer.addWidget(label("透明化模式保留透明度，纸张净化模式输出白底图片。", "small"))
     footer, row = box(spacing=8)
     row.addStretch()
     for text, action, kind in (

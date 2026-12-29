@@ -373,9 +373,11 @@ class Canvas(QWidget):
         font = QFont(self.font())
         font.setPixelSize(12)
         painter.setFont(font)
+        # Keep page headers visible when both margins can accommodate a badge.
+        outside = min(rect.left(), self.width() - rect.right()) >= 72
         for label, left, space in [
-            ("原图", rect.left() + 12, x - rect.left()),
-            ("结果", rect.right() - 64, rect.right() - x),
+            ("原图", rect.left() + (-64 if outside else 12), x - rect.left()),
+            ("结果", rect.right() + (12 if outside else -64), rect.right() - x),
         ]:
             if space < 80:
                 continue
