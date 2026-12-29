@@ -170,6 +170,7 @@ class Jobs(QObject):
         zipped: bool = False,
         *,
         jpeg: bool = False,
+        pdf: bool = False,
     ) -> None:
         if self._closed or self._export_stop is not None:
             raise RuntimeError("暂时无法开始新的导出")
@@ -182,7 +183,13 @@ class Jobs(QObject):
         def work() -> None:
             try:
                 result = export_batch(
-                    batch, target, zipped, jpeg=jpeg, cancel=stop, progress=report
+                    batch,
+                    target,
+                    zipped,
+                    jpeg=jpeg,
+                    cancel=stop,
+                    progress=report,
+                    **({"pdf": True} if pdf else {}),
                 )
             except Exception as exc:
                 result = ExportResult(target, errors=[_details(exc)])

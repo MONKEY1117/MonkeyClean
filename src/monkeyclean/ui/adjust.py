@@ -143,6 +143,18 @@ class _Panel(QWidget):
         row.addWidget(self.apply)
         outer.addWidget(foot)
 
+    def _options(self, options: tuple[str, ...]) -> QButtonGroup:
+        group = QButtonGroup(self)
+        widget, row = box(spacing=6)
+        for idx, text in enumerate(options):
+            choice = button(text, kind="mode", height=34)
+            choice.setCheckable(True)
+            group.addButton(choice, idx)
+            row.addWidget(choice, 1)
+        group.button(0).setChecked(True)
+        self.body.addWidget(widget)
+        return group
+
     def change(self, key: str, value: object, *_) -> None:
         self.changed.emit(replace(self.current, **{key: value}))
 
@@ -186,6 +198,8 @@ class Adjustments(_Panel):
             b.clicked.connect(partial(self.color, idx))
             row.addWidget(b, 1)
         layout.addWidget(colors)
+        layout.addWidget(label("导出格式", "heading"))
+        self.formats = self._options(("透明 PNG", "PDF"))
         layout.addStretch()
         self.sync(Settings())
 
@@ -260,8 +274,8 @@ class PaperAdjustments(_Panel):
         self.colors = self._options(("保留彩色", "转为灰度"))
         self.colors.idClicked.connect(lambda i: self.change("keep_color", i == 0))
         self._section("导出格式")
-        self.formats = self._options(("无损 PNG", "高质量 JPG"))
-        self._hint("白色背景将写入图片，按所选尺寸导出。")
+        self.formats = self._options(("PNG", "JPG", "PDF"))
+        self._hint("按所选尺寸导出白底文件。批量 PDF 按列表顺序合并。")
         layout.addStretch()
         self.sync(PaperSettings())
 
@@ -275,18 +289,6 @@ class PaperAdjustments(_Panel):
         hint = label(text, "small")
         hint.setWordWrap(True)
         self.body.addWidget(hint)
-
-    def _options(self, options: tuple[str, str]) -> QButtonGroup:
-        group = QButtonGroup(self)
-        widget, row = box(spacing=6)
-        for idx, text in enumerate(options):
-            choice = button(text, kind="mode", height=34)
-            choice.setCheckable(True)
-            group.addButton(choice, idx)
-            row.addWidget(choice, 1)
-        group.button(0).setChecked(True)
-        self.body.addWidget(widget)
-        return group
 
     def apply_preset(self, index: int) -> None:
         values = PRESETS.get(self.presets.itemText(index))

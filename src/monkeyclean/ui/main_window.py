@@ -257,6 +257,7 @@ class MainWindow(QMainWindow):
         for panel in (self.adjust, self.paper_adjust):
             panel.changed.connect(self.change)
             panel.applyAll.connect(self.apply_all)
+        self.adjust.formats.idClicked.connect(self._export_labels)
         self.paper_adjust.formats.idClicked.connect(self._export_labels)
         self.jobs.loaded.connect(self.loaded)
         self.jobs.failed.connect(self.mistakes.append)
@@ -279,14 +280,27 @@ class MainWindow(QMainWindow):
     def jpeg(self) -> bool:
         return self.paper_mode and self.paper_adjust.formats.checkedId() == 1
 
+    @property
+    def pdf(self) -> bool:
+        return (
+            self.paper_adjust.formats.checkedId() == 2
+            if self.paper_mode
+            else self.adjust.formats.checkedId() == 1
+        )
+
     def _export_labels(self):
-        fmt = "JPG" if self.jpeg else "PNG"
+        fmt = "PDF" if self.pdf else "JPG" if self.jpeg else "PNG"
+        self.batch.setText("合并 PDF" if self.pdf else "批量导出")
         what = "白底" if self.paper_mode else "透明"
         self.export.setText(
-            f" 导出 {fmt}" if self.paper_mode or self.width() < 980 else " 导出当前图片"
+            f" 导出 {fmt}" if self.pdf or self.paper_mode or self.width() < 980 else " 导出当前图片"
         )
         self.export.setToolTip(f"导出{what} {fmt}  Ctrl+S")
-        self.batch.setToolTip(f"批量导出{what} {fmt} 或 ZIP  Ctrl+Shift+S")
+        self.batch.setToolTip(
+            "按列表顺序合并为多页 PDF  Ctrl+Shift+S"
+            if self.pdf
+            else f"批量导出{what} {fmt} 或 ZIP  Ctrl+Shift+S"
+        )
 
     def set_paper(self, enabled: bool) -> None:
         """Keep library, selection and viewport while invalidating the previous result."""
@@ -596,6 +610,9 @@ class MainWindow(QMainWindow):
     def batch_dialog(self):
         if not self.batch.isEnabled():
             return
+        if self.pdf:
+            self.choose_export(True)
+            return
         dialog = QMessageBox(self)
         dialog.setWindowTitle("批量导出")
         dialog.setText(f"导出全部 {len(self.library.entries)} 张图片")
@@ -631,7 +648,9 @@ class MainWindow(QMainWindow):
             ):
                 return
         target = QFileDialog.getExistingDirectory(
-            self, "选择导出目录", self.config.value("folder", "")
+            self,
+            "选择合并 PDF 的保存目录" if self.pdf and batch else "选择导出目录",
+            self.config.value("folder", ""),
         )
         if target:
             self.start_export(Path(target), batch, zipped, jpeg=self.jpeg)
@@ -647,7 +666,9 @@ class MainWindow(QMainWindow):
         self.progress.show()
         self.cancel.show()
         self.update_progress(0, len(snapshot))
-        if self.paper_mode and jpeg:
+        if self.pdf:
+            self.jobs.export(snapshot, target, pdf=True)
+        elif self.paper_mode and jpeg:
             self.jobs.export(snapshot, target, zipped, jpeg=True)
         else:
             self.jobs.export(snapshot, target, zipped)
@@ -667,7 +688,10 @@ class MainWindow(QMainWindow):
         if result.files:
             self.config.setValue("folder", str(result.folder))
         prefix = "已取消，" if result.cancelled else ""
-        self.message(f"{prefix}已导出 {result.count} 张图片")
+        if result.files and result.files[0].suffix == ".pdf":
+            self.message(f"已导出 {result.count} 页 PDF · {result.files[0].name}")
+        else:
+            self.message(f"{prefix}已导出 {result.count} 张图片")
         if result.errors:
             self.warn(f"已导出 {result.count} 张，{len(result.errors)} 项失败", result.errors)
 

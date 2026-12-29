@@ -1,4 +1,4 @@
-"""Full-resolution PNG, JPEG and ZIP export with exclusive, atomic publication."""
+"""Full-resolution PNG, JPEG, PDF and ZIP export with exclusive, atomic publication."""
 
 import os
 from collections.abc import Callable, Iterator, Sequence
@@ -12,6 +12,7 @@ from zipfile import ZipFile
 
 from monkeyclean.core.paper import PaperSettings, clean_paper
 from monkeyclean.core.settings import Settings
+from monkeyclean.image_io.pdf import ImagePDF
 from monkeyclean.image_io.pixels import load_image, to_pillow
 from monkeyclean.services.paths import native_path
 from monkeyclean.services.processing import process
@@ -64,9 +65,7 @@ def _publish(temp: Path, stem: str, extension: str, label: str) -> Path:
     raise RuntimeError("无法分配文件名")
 
 
-def _write_image(
-    source: Path, settings: Settings | PaperSettings, dest: Path, cancel: Event, jpeg: bool
-) -> None:
+def _render(source: Path, settings: Settings | PaperSettings, cancel: Event):
     original = load_image(native_path(source))
     if cancel.is_set():
         return
@@ -77,6 +76,15 @@ def _write_image(
     )
     del original
     if cancel.is_set():
+        return
+    return result
+
+
+def _write_image(
+    source: Path, settings: Settings | PaperSettings, dest: Path, cancel: Event, jpeg: bool
+) -> None:
+    result = _render(source, settings, cancel)
+    if result is None:
         return
     image = to_pillow(result)
     metadata = {"dpi": (settings.dpi, settings.dpi)} if isinstance(settings, PaperSettings) else {}
@@ -92,6 +100,7 @@ def export_batch(
     zipped: bool = False,
     *,
     jpeg: bool = False,
+    pdf: bool = False,
     cancel: Event | None = None,
     progress: Callable[[int, int], None] | None = None,
 ) -> ExportResult:
@@ -101,6 +110,8 @@ def export_batch(
     paper = bool(items) and isinstance(items[0][1], PaperSettings)
     if any(isinstance(s, PaperSettings) != paper for _, s in items):
         raise ValueError("单次批量导出只能使用一种工作模式")
+    if pdf and (jpeg or zipped or not items):
+        raise ValueError("PDF 需要至少一张图片且不能同时选择 JPG 或 ZIP")
     if jpeg and not paper:
         raise ValueError("背景透明化需要 PNG 格式以保留透明度")
     label = "cleaned" if paper else "transparent"
@@ -109,6 +120,32 @@ def export_batch(
     try:
         target = native_path(target, reserve=48)
         target.mkdir(parents=True, exist_ok=True)
+        if pdf:
+            with _temporary(target) as temp:
+                with temp.open("wb") as stream:
+                    doc = ImagePDF(stream)
+                    for i, (source, settings) in enumerate(items, 1):
+                        if stop.is_set():
+                            break
+                        try:
+                            pixels = _render(source, settings, stop)
+                            if pixels is None:
+                                break
+                            doc.add(pixels, settings)
+                            del pixels
+                        except Exception as exc:
+                            result.errors.append(f"{source.name} · PDF 未保存 · {exc}")
+                            break
+                        if progress:
+                            progress(i, len(items))
+                    if not result.errors and not stop.is_set():
+                        doc.finish()
+                if not result.errors and not stop.is_set():
+                    stem = items[0][0].stem if len(items) == 1 else "MonkeyClean"
+                    result.files.append(_publish(temp, stem, ".pdf", label))
+                    result.count = len(items)
+            result.cancelled = stop.is_set()
+            return result
         with _temporary(target) if zipped else nullcontext() as archive:
             with ZipFile(archive, "w") if archive else nullcontext() as bundle:
                 for i, (source, settings) in enumerate(items, 1):

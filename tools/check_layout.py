@@ -118,6 +118,10 @@ def main() -> None:
             ready()
             assert win.paper_mode and win.current.path == page
             grab("paper", True)
+            win.paper_adjust.formats.button(2).click()
+            assert win.pdf and "PDF" in win.batch.text()
+            grab("pdf", True)
+            win.paper_adjust.formats.button(0).click()
             win.paper_adjust.enhance.click()
             ready()
             win.paper_adjust.scroll.ensureWidgetVisible(win.paper_adjust.fine)

@@ -23,8 +23,8 @@ Monkey Clean is a free, open-source Windows app for turning a paper photo into a
 
 | Workspace | Best for | Output |
 | --- | --- | --- |
-| **Background removal** · 背景透明化 | Diagrams, signatures and handwritten formulas | Transparent PNG |
-| **Paper cleanup** · 纸张净化 · new in 1.1 | Lab forms, worksheets, tables and notes | White RGB PNG or high-quality JPEG |
+| **Background removal** · 背景透明化 | Diagrams, signatures and handwritten formulas | Transparent PNG or PDF |
+| **Paper cleanup** · 纸张净化 · new in 1.1 | Lab forms, worksheets, tables and notes | White RGB PNG, high-quality JPEG or PDF |
 
 ![Comparing a synthetic lab sheet with its cleaned result](docs/screenshots/paper.png)
 
@@ -39,6 +39,10 @@ Use Windows 10 or 11 x64. The builds are unsigned. Download from [Releases](http
 1. **Import** files or folders by dragging them into the workspace, or paste with `Ctrl+V`. PNG, JPEG, WebP and BMP are supported.
 2. **Select a workspace** at the top. Choose 对比 and drag the divider to compare. Hold Space to see the original. The selected file and both sets of adjustments survive a workspace switch.
 3. **Export** at the selected resolution with `Ctrl+S` or use `Ctrl+Shift+S` for a folder or ZIP. Existing filenames receive a numbered suffix.
+
+## Export PDF
+
+Select PDF under 导出格式. Use **Ctrl+S** for one page or **Ctrl+Shift+S** to merge the list in order. Each page keeps its own print size and orientation. Background removal preserves transparency. The PDF contains losslessly compressed images without searchable text.
 
 ## Clean a page for reuse
 

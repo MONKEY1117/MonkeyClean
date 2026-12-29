@@ -2,6 +2,7 @@
 
 ## 1.1.0 · 本地验收版 / Local review build
 
+- 两种工作模式都支持无损单页和合并多页 PDF。纸张净化保留每页纸型，背景透明化保留透明通道。
 - 可选自动透视矫正、拖动四角与实时预览，边界不可靠时保留整张照片。
 - 支持 90° 旋转、八种标准纸张和自定义尺寸、横纵向、DPI 元数据、强制拉伸、等比例补白及裁剪预览。
 - 新增可选文字清晰度增强，支持自然增强、印刷增强、高清黑白、逐张微调与批量导出。
@@ -10,7 +11,7 @@
 - 新增白底 RGB PNG、高质量 JPG、批量文件夹和 ZIP 导出，文件名追加 `_cleaned`。
 - 加入可复现的模拟文档、算法对照、双模式回归测试和 Windows 构建检查。
 
-Optional four-corner correction, print sizes, DPI metadata and three page fitting modes are included. Paper cleanup now shares the image list and preview with background removal. Each file keeps separate adjustments. Export white RGB PNGs or high-quality JPEGs individually, in folders or as ZIP archives. The original transparency defaults are unchanged.
+Both workflows support lossless single-page and merged PDF export. Optional four-corner correction, print sizes, DPI metadata and three page fitting modes are included. Paper cleanup now shares the image list and preview with background removal. Each file keeps separate adjustments. Export white RGB PNGs or high-quality JPEGs individually, in folders or as ZIP archives. The original transparency defaults are unchanged.
 
 ## [1.0.0](https://github.com/MONKEY1117/MonkeyClean/releases/tag/v1.0.0)
 

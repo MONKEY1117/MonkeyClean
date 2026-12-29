@@ -250,3 +250,27 @@ def test_split_badges_leave_portrait_headers_visible(qapp):
                     )
     finally:
         canvas.close()
+
+
+def test_pdf_modes_and_batch(window, tmp_path):
+    w = window
+    load(w, pages(tmp_path, 2))
+    w.set_paper(True)
+    w.paper_adjust.formats.button(2).click()
+    assert w.pdf and "PDF" in w.export.text() and "合并" in w.batch.text()
+    w.export.click()
+    wait(lambda: not w.exporting)
+    assert w.last_export.count == 1 and w.last_export.files[0].suffix == ".pdf"
+    w.batch.click()
+    wait(lambda: not w.exporting)
+    assert w.last_export.count == 2 and len(w.last_export.files) == 1
+    w.set_paper(False)
+    assert not w.pdf
+    w.adjust.formats.button(1).click()
+    w.export.click()
+    wait(lambda: not w.exporting)
+    assert b"/SMask" in w.last_export.files[0].read_bytes()
+    w.adjust.formats.button(0).click()
+    assert not w.pdf
+    w.set_paper(True)
+    assert w.pdf

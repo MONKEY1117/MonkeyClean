@@ -184,6 +184,23 @@ def run(app: QApplication, location: str) -> int:
             yield
         check(win.last_export.count == 1 and not win.last_export.errors, "text export")
         report["text"] = "ok"
+        win.paper_adjust.formats.button(2).click()
+        check(win.pdf, "PDF selector")
+        win.start_export(root, True)
+        while win.exporting:
+            yield
+        check(
+            win.last_export.count == len(win.library.entries) and not win.last_export.errors,
+            "PDF batch",
+        )
+        pdf = win.last_export.files[0].read_bytes()
+        check(
+            pdf.startswith(b"%PDF-")
+            and pdf.endswith(b"%%EOF\n")
+            and pdf.count(b"/Type /Page ") == win.last_export.count,
+            "PDF structure",
+        )
+        report["pdf"] = "ok"
         report["geometry"] = ["auto A4 300 DPI PNG", "manual +90 A5 landscape 150 DPI JPG"]
         win.library.items.setCurrentRow(0)
         win.work_modes.button(0).click()
