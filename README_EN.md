@@ -19,7 +19,7 @@
 
 </div>
 
-Monkey Clean is a free, open-source Windows app for turning a paper photo into a transparent illustration or a clean white page. Processing stays on your computer. No account, connection or upload is required. The interface is in Simplified Chinese.
+Monkey Clean is a free, open-source Windows app for handwritten notes, diagrams and photographed documents. Turn sketches into transparent illustrations, or straighten pages, remove shadows, sharpen print and combine them into an A4 PDF. Everything runs offline without an account or uploads. The interface is in Simplified Chinese.
 
 | Workspace | Best for | Output |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Monkey Clean is a free, open-source Windows app for turning a paper photo into a
 
 ## Quick start
 
-**Version 1.1.0 is available for local review only.** The [published version](https://github.com/MONKEY1117/MonkeyClean/releases/latest) is 1.0.0 and includes background removal only.
+**Windows 10 / 11 x64 · v1.1.0**　[Portable ZIP (recommended)](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.1.0/MonkeyClean-v1.1.0-Windows-x64-Portable.zip) · [MSI installer](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.1.0/MonkeyClean-v1.1.0-Windows-x64-Setup.msi) · [Standalone EXE](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.1.0/MonkeyClean-v1.1.0-Windows-x64.exe) · [Release notes and checksums](https://github.com/MONKEY1117/MonkeyClean/releases/tag/v1.1.0)
 
 Extract the entire `Windows-x64-Portable.zip` archive and open `MonkeyClean.exe`. Keep the adjacent `_internal` directory. Choose `Setup.msi` for a Start menu entry or `Windows-x64.exe` for a standalone file that unpacks on startup. No Python installation is required.
 
@@ -43,6 +43,8 @@ Use Windows 10 or 11 x64. The builds are unsigned. Download from [Releases](http
 ## Export PDF
 
 Select PDF under 导出格式. Use **Ctrl+S** for one page or **Ctrl+Shift+S** to merge the list in order. Each page keeps its own print size and orientation. Background removal preserves transparency. The PDF contains losslessly compressed images without searchable text.
+
+![Choose PDF to export one page or merge the list](docs/screenshots/pdf.png)
 
 ## Clean a page for reuse
 

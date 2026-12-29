@@ -1,6 +1,6 @@
 # 更新记录 / Changelog
 
-## 1.1.0 · 本地验收版 / Local review build
+## [1.1.0](https://github.com/MONKEY1117/MonkeyClean/releases/tag/v1.1.0) · 纸张净化与 PDF 导出 / Paper cleanup and PDF export
 
 - 两种工作模式都支持无损单页和合并多页 PDF。纸张净化保留每页纸型，背景透明化保留透明通道。
 - 可选自动透视矫正、拖动四角与实时预览，边界不可靠时保留整张照片。

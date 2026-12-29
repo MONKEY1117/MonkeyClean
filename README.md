@@ -19,7 +19,7 @@
 
 </div>
 
-Monkey Clean 是一款免费开源的 Windows 图片处理工具。想把手写公式放进幻灯片，可以去掉纸张背景。想把拍下的实验报告纸做成空白底版，可以保留印刷版面，将纸面还原成白色。所有处理都在本机完成，无需注册、上传或联网。
+Monkey Clean 是一款免费开源的 Windows 图片处理工具。你可以把手写公式和线路图变成透明插图，也可以把手机拍下的报告纸矫正、去阴影、增强文字，再合并成一份适合打印的 A4 PDF。所有处理都在本机完成，无需注册、联网或上传图片。
 
 | 工作模式 | 适合的图片 | 导出 |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Monkey Clean 是一款免费开源的 Windows 图片处理工具。想把手写�
 
 ## 下载与使用
 
-**v1.1.0 目前为本地验收版。** [公开下载页](https://github.com/MONKEY1117/MonkeyClean/releases/latest)仍为 v1.0.0，仅支持背景透明化。
+**Windows 10 / 11 x64 · v1.1.0**　[便携版 ZIP（推荐）](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.1.0/MonkeyClean-v1.1.0-Windows-x64-Portable.zip) · [安装版 MSI](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.1.0/MonkeyClean-v1.1.0-Windows-x64-Setup.msi) · [独立 EXE](https://github.com/MONKEY1117/MonkeyClean/releases/download/v1.1.0/MonkeyClean-v1.1.0-Windows-x64.exe) · [更新说明与校验值](https://github.com/MONKEY1117/MonkeyClean/releases/tag/v1.1.0)
 
 首选以 `Windows-x64-Portable.zip` 结尾的便携版。完整解压后打开 `MonkeyClean.exe`，保留同级的 `_internal` 文件夹。用 `Setup.msi` 安装可从开始菜单启动。独立的 `Windows-x64.exe` 会自动解压到临时目录，启动稍慢。三种版本均无需安装 Python。
 
@@ -43,6 +43,8 @@ Monkey Clean 是一款免费开源的 Windows 图片处理工具。想把手写�
 ## 导出 PDF
 
 在右侧「导出格式」选择 PDF。用 **导出 PDF** 保存当前页，或用 **合并 PDF** 按图片列表顺序生成一份多页文档。纸张净化保留各页的纸型和方向，背景透明化保留透明通道。PDF 为无损图片，文字不可搜索。
+
+![在右侧选择 PDF，导出当前页或合并全部图片](docs/screenshots/pdf.png)
 
 ## 用手机照片制作白底底版
 

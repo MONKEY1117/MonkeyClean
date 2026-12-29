@@ -2,7 +2,7 @@
 
 ## 第一次使用
 
-本地验收使用 v1.1.0。公开的 [v1.0.0](https://github.com/MONKEY1117/MonkeyClean/releases/tag/v1.0.0) 仅有背景透明化。推荐使用便携 ZIP。完整解压到可写目录，双击 MonkeyClean.exe，保留旁边的 _internal 文件夹。Windows 10/11 x64 用户无需安装 Python。若系统提示缺少 VCRUNTIME 或 MSVCP，请使用 [Microsoft 官方 x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。当前程序未签名，请核对来源并遵循系统安全提示。
+从 [GitHub Releases](https://github.com/MONKEY1117/MonkeyClean/releases/latest) 下载最新版。推荐使用便携 ZIP。完整解压到可写目录，双击 MonkeyClean.exe，保留旁边的 _internal 文件夹。Windows 10/11 x64 用户无需安装 Python。若系统提示缺少 VCRUNTIME 或 MSVCP，请使用 [Microsoft 官方 x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。当前程序未签名，请核对来源并遵循系统安全提示。
 
 安装版使用 Windows Installer，按当前用户安装，开始菜单可启动。可从 Windows 已安装应用卸载。1.1.0 使用单独的安装目录和快捷方式。独立 EXE 需要临时解压，启动可能更慢。
 
