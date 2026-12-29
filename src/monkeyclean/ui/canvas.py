@@ -48,6 +48,7 @@ class Canvas(QWidget):
         self._result = QImage()
         self._scaled: dict[int, QImage] = {}
         self._full = QSize(0, 0)
+        self._dimensions = {}
         self._background = "checker"
         self._mode = "result"
         self._zoom = 1.0
@@ -109,17 +110,23 @@ class Canvas(QWidget):
         original: QImage | None,
         result: QImage | None,
         full_size: tuple[int, int] | None = None,
+        *,
+        original_size: tuple[int, int] | None = None,
     ) -> None:
         """Show matching previews. full_size is the original width and height in pixels."""
         a = original if original is not None else QImage()
         b = result if result is not None else QImage()
-        if not a.isNull() and not b.isNull() and a.size() != b.size():
+        if original_size is None and not a.isNull() and not b.isNull() and a.size() != b.size():
             raise ValueError("Both previews must have the same size")
         size = a.size() if not a.isNull() else b.size()
         if full_size is not None and not size.isEmpty():
             size = QSize(*full_size)
             if size.isEmpty():
                 raise ValueError("Expected positive full image dimensions")
+        self._dimensions = {}
+        if original_size is not None:
+            self._dimensions = {"original": QSize(*original_size), "result": size}
+            size = self._dimensions.get(self._mode, size)
         changed = self._full != size
         # Interpolate premultiplied channels to avoid halos from hidden RGB.
         fmt = QImage.Format.Format_ARGB32_Premultiplied
@@ -160,6 +167,9 @@ class Canvas(QWidget):
         if mode not in ("original", "result", "split"):
             raise ValueError(mode)
         self._mode = mode
+        if self._dimensions and self._full != self._dimensions[mode]:
+            self._full = self._dimensions[mode]
+            self.fit()
         self._drag = ""
         self._cursor()
         self.update()

@@ -38,7 +38,7 @@ Use Windows 10 or 11 x64. The builds are unsigned. Download from [Releases](http
 
 1. **Import** files or folders by dragging them into the workspace, or paste with `Ctrl+V`. PNG, JPEG, WebP and BMP are supported.
 2. **Select a workspace** at the top. Choose 对比 and drag the divider to compare. Hold Space to see the original. The selected file and both sets of adjustments survive a workspace switch.
-3. **Export** at full resolution with `Ctrl+S` or use `Ctrl+Shift+S` for a folder or ZIP. Existing filenames receive a numbered suffix.
+3. **Export** at the selected resolution with `Ctrl+S` or use `Ctrl+Shift+S` for a folder or ZIP. Existing filenames receive a numbered suffix.
 
 ## Clean a page for reuse
 
@@ -46,7 +46,15 @@ Select 纸张净化 and export with the defaults. Local illumination correction 
 
 ![Simulated phone photo and paper cleanup with default settings](docs/screenshots/paper-comparison.png)
 
-For weak ruling, increase 细线保护 (fine-line protection) or reduce 净化强度 (cleanup strength). 文字浓度 adjusts ink density. Pages retain their original layout, including any visible desk edges. The app applies EXIF orientation without cropping, correcting perspective or reconstructing text.
+For weak ruling, increase 细线保护 (fine-line protection) or reduce 净化强度 (cleanup strength). 文字浓度 adjusts ink density. The default workflow preserves the entire EXIF-oriented frame.
+
+## Straighten a photographed form and print at A4
+
+Expand 纸张矫正与尺寸, enable 自动透视矫正 and check the page edges. If the outline is uncertain, the app keeps the whole image. Drag the four handles in 手动四角 to correct it manually. The A4 推荐 preset stretches the selected area to **2480 × 3508 pixels at 300 DPI** in portrait orientation.
+
+![Before and after perspective correction and cleanup](docs/screenshots/before-after.png)
+
+Use 等比例补白 to preserve proportions with white padding. 等比例裁剪 crops to fill the page and asks for confirmation. Check the blue frame first. A3–A6, ISO and JIS B5, Letter, Legal, custom millimetres, landscape and custom DPI are available. [Page sizes](docs/sizes.md)
 
 ## Remove a background
 

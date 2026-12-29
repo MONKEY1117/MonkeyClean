@@ -79,10 +79,11 @@ def _write_image(
     if cancel.is_set():
         return
     image = to_pillow(result)
+    metadata = {"dpi": (settings.dpi, settings.dpi)} if isinstance(settings, PaperSettings) else {}
     if jpeg:
-        image.save(dest, format="JPEG", quality=96, subsampling=0)
+        image.save(dest, format="JPEG", quality=96, subsampling=0, **metadata)
     else:
-        image.save(dest, format="PNG", compress_level=3)
+        image.save(dest, format="PNG", compress_level=3, **metadata)
 
 
 def export_batch(

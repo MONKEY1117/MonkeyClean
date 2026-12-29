@@ -36,6 +36,8 @@ verify_windows 检查程序的 x64 GUI 子系统、图标、版本资源、MSI �
 
 check_frozen 在临时目录内分别启动便携版、独立 EXE 和 MSI 展开版，每种启动两次。检查图标、导入、四种透明化算法、两种工作模式切换、透明 PNG、净化后 RGB PNG 及 JPG、批量文件和 ZIP 内容、关闭及重启。检查白底和笔画像素，使用临时偏好设置，子进程的 PATH 只保留 Windows 系统路径。结果写入 `artifacts/frozen-v1.1.0.json`。
 
+打包自检还验证自动矫正 A4 300 DPI PNG、手动四角旋转后横向 A5 150 DPI JPG 的尺寸、打印密度及标识位置。可用 `python -m tools.perspective_benchmark`、`python -m tools.size_check` 和 `python -m tools.geometry_ui` 依次生成独立图例与报告。
+
 ## Qt 源码与重新链接
 
 [第三方说明](../THIRD_PARTY_NOTICES.md) 列有动态库位置、对应源码及替换方法。构建定制库时，请根据对应源码中的说明使用兼容的 MSVC x64 工具链构建 Qt Base、SVG、Image Formats 和 Qt for Python。按需替换构建环境中的 Qt DLL、插件和两项 Python 绑定，然后直接运行构建命令，避免重装锁定依赖覆盖定制文件。无需项目方签名或密钥。

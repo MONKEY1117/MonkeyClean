@@ -1,6 +1,7 @@
 """Main-thread document selection, controls and task lifecycle."""
 
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSettings, Qt, QUrl
@@ -8,6 +9,8 @@ from PySide6.QtGui import QDesktopServices, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
+    QComboBox,
+    QDoubleSpinBox,
     QFileDialog,
     QLineEdit,
     QMainWindow,
@@ -20,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from monkeyclean import APP_NAME
+from monkeyclean.core.layout import output_size
 from monkeyclean.core.paper import PaperSettings
 from monkeyclean.core.settings import Settings
 from monkeyclean.services.export import ExportResult
@@ -30,6 +34,20 @@ from .dialogs import about, preferences
 from .jobs import Jobs
 from .library import Entry, Library
 from .style import ASSETS, box, button, label, line, theme
+
+
+def geometry_key(s: PaperSettings):
+    return (
+        s.auto,
+        s.corners,
+        s.rotation,
+        s.size,
+        s.fit,
+        s.landscape,
+        s.width_mm,
+        s.height_mm,
+        s.dpi,
+    )
 
 
 class MainWindow(QMainWindow):
@@ -243,6 +261,7 @@ class MainWindow(QMainWindow):
         self.jobs.loaded.connect(self.loaded)
         self.jobs.failed.connect(self.mistakes.append)
         self.jobs.importDone.connect(self.import_done)
+        self.jobs.geometryReady.connect(self.geometry_ready)
         self.jobs.ready.connect(self.ready)
         self.jobs.previewFailed.connect(self.preview_failed)
         self.jobs.progress.connect(self.update_progress)
@@ -266,7 +285,7 @@ class MainWindow(QMainWindow):
         self.export.setText(
             f" 导出 {fmt}" if self.paper_mode or self.width() < 980 else " 导出当前图片"
         )
-        self.export.setToolTip(f"原始分辨率{what} {fmt}  Ctrl+S")
+        self.export.setToolTip(f"导出{what} {fmt}  Ctrl+S")
         self.batch.setToolTip(f"批量导出{what} {fmt} 或 ZIP  Ctrl+Shift+S")
 
     def set_paper(self, enabled: bool) -> None:
@@ -453,6 +472,9 @@ class MainWindow(QMainWindow):
                 self.current.status("待预览")
         self.held = False
         self.current = entry
+        self.preview_quad = None
+        self.paper_adjust.page.begin(entry.size_px if self.paper_mode and entry else None)
+        self.tabs.button(2).setEnabled(True)
         self.token += 1
         self.canvas.set_images(None, None)
         self.inspector.setEnabled(bool(entry))
@@ -475,6 +497,17 @@ class MainWindow(QMainWindow):
         if self.paper_mode != isinstance(settings, PaperSettings):
             return
         if self.current and self._params(self.current) != settings:
+            if self.paper_mode:
+                old = self.current.paper_settings
+                page = self.paper_adjust.page
+                if (old.auto, old.corners) != (settings.auto, settings.corners):
+                    page.detected = False
+                    page.quad = None
+                if geometry_key(old) != geometry_key(settings):
+                    self.current.view = None
+                    self.set_mode(1)
+                    self.stack.setCurrentWidget(self.wait)
+                    self.wait.setText("正在更新版面…")
             self._assign(self.current, settings)
             self.inspector.currentWidget().sync(settings)
             self.schedule()
@@ -482,14 +515,22 @@ class MainWindow(QMainWindow):
     def apply_all(self):
         if not self.current:
             return
-        if (
-            QMessageBox.question(self, "应用到全部图片", "仅将当前模式的参数应用到其他图片？")
-            != QMessageBox.StandardButton.Yes
-        ):
+        params = self._params(self.current)
+        prompt = "仅将当前模式的参数应用到其他图片？"
+        if self.paper_mode and params.corners is not None:
+            prompt += "\n手动角点不会复制，其他图片保留各自的矫正方式。"
+        if self.paper_mode and params.fit == "cover" and params.size != "Original":
+            prompt += "\n已选择居中裁剪，超出纸张的内容将丢失。"
+        if QMessageBox.question(self, "应用到全部图片", prompt) != QMessageBox.StandardButton.Yes:
             return
         for entry in self.library.entries.values():
             if entry != self.current:
-                self._assign(entry, self._params(self.current))
+                value = params
+                if self.paper_mode and params.corners is not None:
+                    value = replace(
+                        params, corners=entry.paper_settings.corners, auto=entry.paper_settings.auto
+                    )
+                self._assign(entry, value)
                 entry.status("待预览")
         self.message(f"已将参数应用到 {len(self.library.entries)} 张图片")
 
@@ -499,12 +540,31 @@ class MainWindow(QMainWindow):
         self.message("正在更新预览…")
         self.jobs.preview(self.token, self.current.path, self._params(self.current))
 
+    def geometry_ready(self, token, quad):
+        if token == self.token:
+            self.preview_quad = quad
+
     def ready(self, token: int, original: QImage, result: QImage):
         if token != self.token or not self.current:
             return
         first = self.stack.currentWidget() != self.canvas
         self.stack.setCurrentWidget(self.canvas)
-        self.canvas.set_images(original, result, self.current.size_px)
+        size = self.current.size_px
+        transformed = False
+        if self.paper_mode:
+            params = self.current.paper_settings
+            self.paper_adjust.page.preview(original, self.preview_quad)
+            size = output_size(size, params, self.preview_quad)
+            transformed = bool(params.rotation or self.preview_quad or params.size != "Original")
+        self.tabs.button(2).setEnabled(not transformed)
+        self.tabs.button(2).setToolTip(
+            "版面已改变，请用原图和结果分别查看" if transformed else "拖动分界线对比原图和结果"
+        )
+        if transformed and self.current.mode == "split":
+            self.set_mode(1)
+        self.canvas.set_images(
+            original, result, size, original_size=self.current.size_px if transformed else None
+        )
         if first and self.current.view:
             self.canvas.restore_view(self.current.view)
         self._zoom(self.canvas.zoom)
@@ -513,6 +573,16 @@ class MainWindow(QMainWindow):
 
     def preview_status(self):
         w, h = self.current.size_px
+        if self.paper_mode:
+            params = self.current.paper_settings
+            size = output_size((w, h), params, self.preview_quad)
+            extra = (
+                "未检测到可靠边缘，保留整图"
+                if params.auto and not self.preview_quad
+                else "按住空格查看原图"
+            )
+            self.message(f"输出 {size[0]} × {size[1]} px   ·   {params.dpi} DPI   ·   {extra}")
+            return
         hint = "缩略预览，导出保留原尺寸" if w * h > 6_000_000 else "预览已就绪"
         self.message(f"{w} × {h} px    ·    {hint}    ·    按住空格查看原图")
 
@@ -529,7 +599,7 @@ class MainWindow(QMainWindow):
         dialog = QMessageBox(self)
         dialog.setWindowTitle("批量导出")
         dialog.setText(f"导出全部 {len(self.library.entries)} 张图片")
-        dialog.setInformativeText("每张图片按当前参数和原始分辨率处理，同名文件自动编号。")
+        dialog.setInformativeText("按各图的设置处理，同名文件自动编号。")
         fmt = "JPG" if self.jpeg else "PNG"
         folder = dialog.addButton(f"{fmt} 文件夹", QMessageBox.ButtonRole.AcceptRole)
         archive = dialog.addButton("ZIP 压缩包", QMessageBox.ButtonRole.ActionRole)
@@ -541,6 +611,25 @@ class MainWindow(QMainWindow):
     def choose_export(self, batch: bool, zipped: bool = False):
         if not self.current or self.exporting:
             return
+        if self.paper_mode:
+            items = self.library.entries.values() if batch else [self.current]
+            count = sum(
+                e.paper_settings.fit == "cover" and e.paper_settings.size != "Original"
+                for e in items
+            )
+            if (
+                count
+                and QMessageBox.question(
+                    self,
+                    "确认裁剪",
+                    f"{count} 张图片将居中裁剪，各图范围可能不同。"
+                    "蓝框外内容不会导出，确认已查看裁剪范围？",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                != QMessageBox.StandardButton.Yes
+            ):
+                return
         target = QFileDialog.getExistingDirectory(
             self, "选择导出目录", self.config.value("folder", "")
         )
@@ -602,7 +691,7 @@ class MainWindow(QMainWindow):
                 return True
             return False
         focus = QApplication.focusWidget()
-        if isinstance(focus, (QLineEdit, QSpinBox)):
+        if isinstance(focus, (QLineEdit, QSpinBox, QComboBox, QDoubleSpinBox)):
             return False
         mods = event.modifiers()
         ctrl = Qt.KeyboardModifier.ControlModifier

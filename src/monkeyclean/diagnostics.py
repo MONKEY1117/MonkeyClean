@@ -13,6 +13,7 @@ from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QApplication
 
+from monkeyclean.core.paper import PaperSettings
 from monkeyclean.core.settings import Mode
 from monkeyclean.ui.main_window import MainWindow
 from monkeyclean.ui.style import ASSETS
@@ -131,6 +132,48 @@ def run(app: QApplication, location: str) -> int:
                             check_paper(image, jpeg)
         report["paper"] = "ok"
         report["paper_exports"] = ["RGB PNG", "RGB JPG", "batch PNG/JPG", "ZIP PNG/JPG"]
+        # Blue stamp on a trapezoid. Its x coordinate on the full camera frame
+        # is outside its corrected range, so silently skipping the warp fails.
+        desk = Image.new("RGB", (800, 960), (45, 51, 62))
+        pen = ImageDraw.Draw(desk)
+        corners = [(159, 70), (700, 126), (742, 869), (65, 900)]
+        pen.polygon(corners, fill=(235, 230, 221))
+        pen.rectangle((240, 262, 314, 309), fill=(20, 80, 190))
+        pen.line((170, 637, 681, 634), fill=(25, 30, 43), width=4)
+        camera = root / "梯形样张.png"
+        desk.save(camera)
+        win.add_paths([camera])
+        while win.loading:
+            yield
+        check(len(win.library.entries) == 3, "geometry import")
+        win.library.items.setCurrentRow(2)
+        manual = tuple((x / 799, y / 959) for x, y in corners)
+        checks = [
+            (PaperSettings(auto=True, size="A4"), (2480, 3508), (560, 1020), False),
+            (
+                PaperSettings(corners=manual, rotation=90, size="A5", landscape=True, dpi=150),
+                (1240, 874),
+                (875, 198),
+                True,
+            ),
+        ]
+        for parameters, expected, stamp, jpeg in checks:
+            win.change(parameters)
+            while win.current.state.text() == "处理中":
+                yield
+            check(win.current.state.text() == "已就绪", "geometry preview")
+            win.start_export(root, False, jpeg=jpeg)
+            while win.exporting:
+                yield
+            check(win.last_export.count == 1 and not win.last_export.errors, "geometry export")
+            with Image.open(win.last_export.files[0]) as page:
+                check(page.size == expected and page.mode == "RGB", "standard dimensions")
+                check(page.format == ("JPEG" if jpeg else "PNG"), "standard format")
+                check(all(abs(value - parameters.dpi) < 0.013 for value in page.info["dpi"]), "dpi")
+                red, _, blue = page.getpixel(stamp)
+                check(blue > red + 90, "corrected stamp position")
+        report["geometry"] = ["auto A4 300 DPI PNG", "manual +90 A5 landscape 150 DPI JPG"]
+        win.library.items.setCurrentRow(0)
         win.work_modes.button(0).click()
         while win.current.state.text() == "处理中":
             yield

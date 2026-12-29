@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from monkeyclean.core.paper import PaperSettings
 from monkeyclean.core.settings import SLIDERS, Mode, Settings, Slider
 
+from .page_controls import PageControls
 from .style import box, button, label, line
 
 MODES = {
@@ -211,6 +212,9 @@ class PaperAdjustments(_Panel):
         super().__init__(PaperSettings())
         layout = self.body
         self.controls = {}
+        self.page = PageControls()
+        self.page.changed.connect(self.changed)
+        layout.addWidget(self.page)
         layout.addWidget(label("纸面与阴影", "heading"))
         for key in PAPER_FIELDS:
             if key == "density":
@@ -226,7 +230,7 @@ class PaperAdjustments(_Panel):
         self.colors.idClicked.connect(lambda i: self.change("keep_color", i == 0))
         self._section("导出格式")
         self.formats = self._options(("无损 PNG", "高质量 JPG"))
-        self._hint("白色背景将写入图片，保留原始分辨率。")
+        self._hint("白色背景将写入图片，按所选尺寸导出。")
         layout.addStretch()
         self.sync(PaperSettings())
 
@@ -255,6 +259,7 @@ class PaperAdjustments(_Panel):
 
     def sync(self, settings: PaperSettings) -> None:
         self.current = settings
+        self.page.sync(settings)
         for key, ctrl in self.controls.items():
             ctrl.blockSignals(True)
             ctrl.slider.setValue(getattr(settings, key))

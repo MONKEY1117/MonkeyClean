@@ -7,7 +7,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
+from monkeyclean.core.detection import detect_page
 from monkeyclean.core.extraction import Pixels
+from monkeyclean.core.layout import Quad, fit_page, rectify
 from monkeyclean.core.paper import PaperSettings, PaperSnapshot, prepare_paper
 from monkeyclean.core.settings import Mode, Settings
 from monkeyclean.image_io.pixels import load_image
@@ -56,6 +58,9 @@ class PreviewCache:
     """Only one source and its most recent preparation are retained, per worker."""
 
     def __init__(self) -> None:
+        self.quad: Quad | None = None
+        self._auto: Quad | None = None
+        self._detected = False
         self._key: tuple | None = None
         self._image: Pixels | None = None
         self._prepared: PreparedImage | PaperSnapshot | None = None
@@ -66,6 +71,9 @@ class PreviewCache:
         meta = path.stat()
         key = (path, meta.st_mtime_ns, meta.st_ctime_ns, meta.st_size, meta.st_ino)
         if key != self._key:
+            self._detected = False
+            self._auto = None
+            self.quad = None
             self._prepared = None
             self._image = None
             self._key = None
@@ -75,9 +83,22 @@ class PreviewCache:
         assert self._image is not None
         snapshot = self._prepared
         if isinstance(settings, PaperSettings):
-            if not isinstance(snapshot, PaperSnapshot):
-                self._prepared = prepare_paper(self._image)
-            return self._image, self._prepared.render(settings)
+            quad = settings.corners
+            if settings.auto and quad is None:
+                if not self._detected:
+                    # Run on the same EXIF-oriented pixels as export, even above 6 MP.
+                    with Image.open(path) as src:
+                        full = src.width * src.height > MAX_PREVIEW_PIXELS
+                    self._auto = detect_page(load_image(path) if full else self._image)
+                    self._detected = True
+                quad = self._auto
+            if not isinstance(snapshot, PaperSnapshot) or quad != self.quad:
+                source = self._image if quad is None else rectify(self._image, quad)
+                self._prepared = prepare_paper(source)
+                self.quad = quad
+            rendered = self._prepared.render(settings)
+            return self._image, fit_page(rendered, settings, limit=MAX_PREVIEW_PIXELS)
+        self.quad = None
         if (
             not isinstance(snapshot, PreparedImage)
             or snapshot.mode != settings.mode

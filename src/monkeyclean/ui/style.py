@@ -240,14 +240,14 @@ def theme(root: QWidget, dark: bool) -> None:
     }}
     QPushButton[kind="seg"]{{padding:0 10px;}}
     QPushButton[kind="mini"],QPushButton[kind="swatch"]{{padding:0;}}
-    QSpinBox,
+    QSpinBox,QDoubleSpinBox,
     QComboBox{{
         border:1px solid {border};
         border-radius:5px;
         background:{bg};
         padding:2px 3px;
     }}
-    QSpinBox:focus,QComboBox:focus{{border:1px solid {accent};}}
+    QSpinBox:focus,QDoubleSpinBox:focus,QComboBox:focus{{border:1px solid {accent};}}
     QSlider::groove:horizontal{{background:{border};height:4px;border-radius:2px;}}
     QSlider::sub-page:horizontal{{background:#368cf5;border-radius:2px;}}
     QSlider::handle:horizontal{{

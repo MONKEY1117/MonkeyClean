@@ -5,7 +5,9 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from .detection import detect_page
 from .extraction import Pixels
+from .layout import SIZES, Quad, fit_page, on_white, rectify, valid_quad
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,8 +16,39 @@ class PaperSettings:
     density: int = 100
     protect: int = 65
     keep_color: bool = True
+    auto: bool = False
+    corners: Quad | None = None
+    rotation: int = 0
+    size: str = "Original"
+    landscape: bool = False
+    dpi: int = 300
+    width_mm: float = 210
+    height_mm: float = 297
+    fit: str = "stretch"
 
     def __post_init__(self) -> None:
+        if type(self.auto) is not bool or type(self.landscape) is not bool:
+            raise ValueError("矫正和方向开关必须是布尔值")
+        if type(self.rotation) is not int or self.rotation not in (0, 90, 180, 270):
+            raise ValueError("旋转角度应为 0、90、180 或 270 度")
+        if self.size not in (*SIZES, "Original", "Custom") or self.fit not in (
+            "stretch",
+            "contain",
+            "cover",
+        ):
+            raise ValueError("无效的纸张或尺寸适配方式")
+        if type(self.dpi) is not int or not 36 <= self.dpi <= 1200:
+            raise ValueError("DPI 应在 36 至 1200 之间")
+        if not all(
+            type(v) in (float, int) and 10 <= v <= 1200 for v in (self.width_mm, self.height_mm)
+        ):
+            raise ValueError("纸张边长应在 10 至 1200 毫米之间")
+        if self.corners is not None:
+            if not valid_quad(self.corners):
+                raise ValueError("请重新调整四个角点")
+            object.__setattr__(
+                self, "corners", tuple((float(x), float(y)) for x, y in self.corners)
+            )
         for name, low, high in (("strength", 0, 100), ("density", 50, 150), ("protect", 0, 100)):
             value = getattr(self, name)
             if type(value) is not int or not low <= value <= high:
@@ -28,25 +61,6 @@ class PaperSettings:
 
 
 _DEFAULTS = PaperSettings()
-
-
-def _on_white(image: Pixels) -> Pixels:
-    if (
-        not isinstance(image, np.ndarray)
-        or image.dtype != np.uint8
-        or not image.size
-        or image.ndim not in (2, 3)
-        or (image.ndim == 3 and image.shape[2] not in (1, 3, 4))
-    ):
-        raise ValueError("Expected nonempty uint8 gray, BGR or BGRA pixels")
-    if image.ndim == 2 or image.shape[2] == 1:
-        return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
-    if image.shape[2] == 3:
-        return image
-    # A fully transparent pixel must contribute no ink, whatever the hidden RGB.
-    bgr = cv2.cvtColor(image, cv2.COLOR_BGRA2BGR)
-    mask = cv2.cvtColor(cv2.extractChannel(image, 3), cv2.COLOR_GRAY2BGR)
-    return cv2.bitwise_not(cv2.multiply(cv2.bitwise_not(bgr), mask, scale=1 / 255))
 
 
 def _envelope(image: Pixels, diameter: int) -> Pixels:
@@ -140,7 +154,7 @@ class PaperSnapshot:
 
 def prepare_paper(image: Pixels) -> PaperSnapshot:
     """Estimate the background from original pixels once, independent of sliders."""
-    bgr = _on_white(image)
+    bgr = on_white(image)
     light = _illumination(bgr)
     ink = cv2.divide(bgr, light, scale=255)
     del light
@@ -162,5 +176,9 @@ def prepare_paper(image: Pixels) -> PaperSnapshot:
 
 
 def clean_paper(image: Pixels, settings: PaperSettings = _DEFAULTS) -> Pixels:
-    """Return independent, opaque BGR pixels at the original resolution."""
-    return prepare_paper(image).render(settings)
+    """Geometry is opt-in. Failed detection leaves the complete frame intact."""
+    quad = settings.corners
+    if quad is None and settings.auto:
+        quad = detect_page(image)
+    corrected = rectify(image, quad) if quad is not None else image
+    return fit_page(prepare_paper(corrected).render(settings), settings)

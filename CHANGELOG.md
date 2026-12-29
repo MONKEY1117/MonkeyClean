@@ -2,12 +2,14 @@
 
 ## 1.1.0 · 本地验收版 / Local review build
 
+- 可选自动透视矫正、拖动四角与实时预览，边界不可靠时保留整张照片。
+- 支持 90° 旋转、八种标准纸张和自定义尺寸、横纵向、DPI 元数据、强制拉伸、等比例补白及裁剪预览。
 - 新增纸张净化。在同一个窗口保留每张图片的两套调整，默认背景透明化算法不变。
 - 估计局部光照并校正偏色，保护印刷图形和浅色横线。可调净化强度、文字浓度、细线保护和彩色保留。
 - 新增白底 RGB PNG、高质量 JPG、批量文件夹和 ZIP 导出，文件名追加 `_cleaned`。
 - 加入可复现的模拟文档、算法对照、双模式回归测试和 Windows 构建检查。
 
-Paper cleanup now shares the image list and preview with background removal. Each file keeps separate adjustments. Export white RGB PNGs or high-quality JPEGs individually, in folders or as ZIP archives. The original transparency defaults are unchanged.
+Optional four-corner correction, print sizes, DPI metadata and three page fitting modes are included. Paper cleanup now shares the image list and preview with background removal. Each file keeps separate adjustments. Export white RGB PNGs or high-quality JPEGs individually, in folders or as ZIP archives. The original transparency defaults are unchanged.
 
 ## [1.0.0](https://github.com/MONKEY1117/MonkeyClean/releases/tag/v1.0.0)
 

@@ -77,6 +77,7 @@ class Jobs(QObject):
     loaded = Signal(object, object, int, int)
     failed = Signal(str)
     importDone = Signal()
+    geometryReady = Signal(int, object)
     ready = Signal(int, object, object)
     previewFailed = Signal(int, str)
     progress = Signal(int, int)
@@ -148,7 +149,7 @@ class Jobs(QObject):
         def work() -> None:
             try:
                 original, output = cache.render(path, settings)
-                images = (_qimage(original), _qimage(output))
+                images = (_qimage(original), _qimage(output), cache.quad)
             except Exception as exc:
                 self._notice.emit("preview_end", (revision, token, None, _details(exc)))
             else:
@@ -216,7 +217,8 @@ class Jobs(QObject):
             revision, token, images, error = payload
             if revision == self._revision:
                 if images is not None:
-                    self.ready.emit(token, *images)
+                    self.geometryReady.emit(token, images[2])
+                    self.ready.emit(token, images[0], images[1])
                 else:
                     self.previewFailed.emit(token, error)
             self._start_preview()
