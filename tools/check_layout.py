@@ -118,6 +118,13 @@ def main() -> None:
             ready()
             assert win.paper_mode and win.current.path == page
             grab("paper", True)
+            win.paper_adjust.enhance.click()
+            ready()
+            win.paper_adjust.scroll.ensureWidgetVisible(win.paper_adjust.fine)
+            grab("text", True)
+            win.paper_adjust.enhance.click()
+            ready()
+            win.paper_adjust.scroll.verticalScrollBar().setValue(0)
             win.tabs.button(1).click()
             win.apply_theme(True, "checker")
             grab("paper-dark", True)

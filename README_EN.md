@@ -48,6 +48,8 @@ Select 纸张净化 and export with the defaults. Local illumination correction 
 
 For weak ruling, increase 细线保护 (fine-line protection) or reduce 净化强度 (cleanup strength). 文字浓度 adjusts ink density. The default workflow preserves the entire EXIF-oriented frame.
 
+For faint print, enable 文字清晰度增强 in the paper panel. Start with 印刷增强 (Print), inspect small letters at 100%, and export PNG. 自然增强 (Natural) is gentler on colorful pages. 高清黑白 gives high-contrast grayscale. These filters cannot recover missing detail.
+
 ## Straighten a photographed form and print at A4
 
 Expand 纸张矫正与尺寸, enable 自动透视矫正 and check the page edges. If the outline is uncertain, the app keeps the whole image. Drag the four handles in 手动四角 to correct it manually. The A4 推荐 preset stretches the selected area to **2480 × 3508 pixels at 300 DPI** in portrait orientation.

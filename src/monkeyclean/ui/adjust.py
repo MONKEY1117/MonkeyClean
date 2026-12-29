@@ -8,7 +8,9 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QButtonGroup,
+    QCheckBox,
     QColorDialog,
+    QComboBox,
     QGridLayout,
     QScrollArea,
     QSlider,
@@ -17,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from monkeyclean.core.clarity import PRESETS
 from monkeyclean.core.paper import PaperSettings
 from monkeyclean.core.settings import SLIDERS, Mode, Settings, Slider
 
@@ -42,11 +45,21 @@ FIELDS = {
 
 
 PAPER_FIELDS = {
+    "sharpness": ("边缘锐度", "%", "增强文字边缘，出现锯齿时调低。"),
+    "blackness": ("墨色加深", "%", "加深灰色笔画，字内空隙变小时调低。"),
+    "denoise": ("降噪强度", "%", "减少细碎噪点，细节变淡时调低。"),
     "strength": ("净化强度", "%", "调高可进一步减少纸纹和底色。若浅色内容变淡，可适当调低。"),
     "density": ("文字浓度", "%", "调整文字和图形的深浅，100% 保持自然浓度。"),
     "protect": ("细线保护", "%", "调高可保留浅色表格和细小笔画，也可能保留部分纸纹。"),
 }
-PAPER_SLIDERS = {"strength": Slider(0, 100), "density": Slider(50, 150), "protect": Slider(0, 100)}
+PAPER_SLIDERS = {
+    "sharpness": Slider(0, 100),
+    "blackness": Slider(0, 100),
+    "denoise": Slider(0, 100),
+    "strength": Slider(0, 100),
+    "density": Slider(50, 150),
+    "protect": Slider(0, 100),
+}
 
 
 class Parameter(QWidget):
@@ -216,7 +229,7 @@ class PaperAdjustments(_Panel):
         self.page.changed.connect(self.changed)
         layout.addWidget(self.page)
         layout.addWidget(label("纸面与阴影", "heading"))
-        for key in PAPER_FIELDS:
+        for key in ("strength", "density", "protect"):
             if key == "density":
                 self._hint("自动校正阴影和偏色，提亮纸面。")
                 self._section("文字与线条")
@@ -225,6 +238,24 @@ class PaperAdjustments(_Panel):
             self.controls[key] = ctrl
             layout.addWidget(ctrl)
         self._hint("浅色横线变淡时，可提高细线保护。")
+        self.enhance = QCheckBox("文字清晰度增强")
+        self.enhance.clicked[bool].connect(partial(self.change, "enhance"))
+        layout.addWidget(self.enhance)
+        self.details, area = box(True, 6)
+        self.presets = QComboBox()
+        self.presets.addItems([*PRESETS, "自定义"])
+        self.presets.model().item(len(PRESETS)).setEnabled(False)
+        self.presets.activated.connect(self.apply_preset)
+        area.addWidget(self.presets)
+        for key in ("sharpness", "blackness", "denoise"):
+            ctrl = Parameter(key, paper=True)
+            ctrl.changed.connect(partial(self.change, key))
+            self.controls[key] = ctrl
+            area.addWidget(ctrl)
+        self.fine = QCheckBox("保护细小笔画")
+        self.fine.clicked[bool].connect(partial(self.change, "fine_lines"))
+        area.addWidget(self.fine)
+        layout.addWidget(self.details)
         self._section("印刷颜色")
         self.colors = self._options(("保留彩色", "转为灰度"))
         self.colors.idClicked.connect(lambda i: self.change("keep_color", i == 0))
@@ -257,11 +288,29 @@ class PaperAdjustments(_Panel):
         self.body.addWidget(widget)
         return group
 
+    def apply_preset(self, index: int) -> None:
+        values = PRESETS.get(self.presets.itemText(index))
+        if values:
+            self.changed.emit(
+                replace(self.current, **dict(zip(self.text_fields, values, strict=True)))
+            )
+
+    text_fields = ("sharpness", "blackness", "denoise", "fine_lines", "monochrome")
+
     def sync(self, settings: PaperSettings) -> None:
+        self.enhance.setChecked(settings.enhance)
+        self.details.setVisible(settings.enhance)
+        self.fine.setChecked(settings.fine_lines)
+        values = tuple(getattr(settings, k) for k in self.text_fields)
+        self.presets.setCurrentText(next((k for k, v in PRESETS.items() if v == values), "自定义"))
+        mono = settings.enhance and settings.monochrome
+        for choice in self.colors.buttons():
+            choice.setEnabled(not mono)
+            choice.setToolTip("切换到自然增强或印刷增强可恢复彩色设置" if mono else "")
         self.current = settings
         self.page.sync(settings)
         for key, ctrl in self.controls.items():
             ctrl.blockSignals(True)
             ctrl.slider.setValue(getattr(settings, key))
             ctrl.blockSignals(False)
-        self.colors.button(int(not settings.keep_color)).setChecked(True)
+        self.colors.button(int(mono or not settings.keep_color)).setChecked(True)

@@ -170,3 +170,33 @@ def test_cover_visible_and_confirmation_required(scene, monkeypatch, tmp_path):
         for name in archive.namelist():
             with archive.open(name) as stream, Image.open(stream) as image:
                 assert image.size == (874, 1240) and image.mode == "RGB"
+
+
+def test_text_presets(scene):
+    w, _ = scene
+    a = w.paper_adjust
+    assert a.details.isHidden()
+    a.enhance.click()
+    ready(w)
+    assert a.details.isVisible() and a.presets.currentText() == "印刷增强"
+    for index in (0, 1, 2):
+        a.presets.activated.emit(index)
+        ready(w)
+        assert a.presets.currentIndex() == index
+    assert not a.colors.button(0).isEnabled()
+    a.controls["sharpness"].slider.setValue(45)
+    a.fine.click()
+    ready(w)
+    assert a.presets.currentText() == "自定义"
+    w.library.items.setCurrentRow(1)
+    ready(w)
+    assert not a.enhance.isChecked()
+    w.library.items.setCurrentRow(0)
+    ready(w)
+    assert w.current.paper_settings.sharpness == 45 and not a.fine.isChecked()
+    a.enhance.click()
+    ready(w)
+    assert a.colors.button(0).isChecked() and a.colors.button(0).isEnabled()
+    a.reset.click()
+    ready(w)
+    assert w.current.paper_settings == PaperSettings()

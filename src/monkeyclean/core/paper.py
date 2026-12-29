@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from .clarity import enhance_text
 from .detection import detect_page
 from .extraction import Pixels
 from .layout import SIZES, Quad, fit_page, on_white, rectify, valid_quad
@@ -26,7 +27,19 @@ class PaperSettings:
     height_mm: float = 297
     fit: str = "stretch"
 
+    enhance: bool = False
+    sharpness: int = 65
+    blackness: int = 80
+    denoise: int = 35
+    fine_lines: bool = True
+    monochrome: bool = False
+
     def __post_init__(self) -> None:
+        if any(type(v) is not bool for v in (self.enhance, self.fine_lines, self.monochrome)):
+            raise ValueError("文字增强与笔画保护必须为布尔值")
+        for value in (self.sharpness, self.blackness, self.denoise):
+            if type(value) is not int or not 0 <= value <= 100:
+                raise ValueError("文字增强参数范围为 0 至 100")
         if type(self.auto) is not bool or type(self.landscape) is not bool:
             raise ValueError("矫正和方向开关必须是布尔值")
         if type(self.rotation) is not int or self.rotation not in (0, 90, 180, 270):
@@ -149,7 +162,8 @@ class PaperSnapshot:
             mask = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
         result = cv2.multiply(ink, mask, scale=settings.density / 25500)
         cv2.bitwise_not(result, dst=result)
-        return result if settings.keep_color else cv2.cvtColor(result, cv2.COLOR_GRAY2BGR)
+        image = result if settings.keep_color else cv2.cvtColor(result, cv2.COLOR_GRAY2BGR)
+        return enhance_text(image, settings)
 
 
 def prepare_paper(image: Pixels) -> PaperSnapshot:

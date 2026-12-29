@@ -172,6 +172,18 @@ def run(app: QApplication, location: str) -> int:
                 check(all(abs(value - parameters.dpi) < 0.013 for value in page.info["dpi"]), "dpi")
                 red, _, blue = page.getpixel(stamp)
                 check(blue > red + 90, "corrected stamp position")
+        win.paper_adjust.enhance.click()
+        while win.current.state.text() == "处理中":
+            yield
+        check(
+            win.current.paper_settings.enhance and win.current.state.text() == "已就绪",
+            "text preview",
+        )
+        win.start_export(root, False)
+        while win.exporting:
+            yield
+        check(win.last_export.count == 1 and not win.last_export.errors, "text export")
+        report["text"] = "ok"
         report["geometry"] = ["auto A4 300 DPI PNG", "manual +90 A5 landscape 150 DPI JPG"]
         win.library.items.setCurrentRow(0)
         win.work_modes.button(0).click()
